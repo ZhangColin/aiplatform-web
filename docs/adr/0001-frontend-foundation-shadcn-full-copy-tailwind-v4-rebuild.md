@@ -14,3 +14,7 @@
 - `tailwind.config.ts` 消亡（v4 CSS-first，配置进 globals.css `@theme inline`）；`tailwindcss-animate` 换 `tw-animate-css`。
 - 使用约定只有一条，写在 CLAUDE.md 样式行内（改行不增条目）：UI 组件一律取 `@/components/ui/`（全量已备），缺的 `pnpm dlx shadcn@latest add`，图标用 lucide。
 - 重建执行见独立执行票；#1（工程初始化）的三门户骨架在新地基上继续。
+
+## 2026-08-20 澄清：原语底座为 Base UI（官方默认）
+
+本 ADR 未指定原语底座。#13 按规格「init 全跟官方默认交互」执行时，shadcn 官方默认已是 Base UI（base-nova 预设，2026-07 起为默认并向新项目推荐），故仓库落在 `@base-ui/react`。上文「CC 即 shadcn(Radix) 系」是对 CC 出身的描述（Replit 模板带来的偶然属性），非本仓库约束——同一预设下两底座的视觉产出相同，CC 视觉基准不受影响。复核与确认记录见 #13 comment。
