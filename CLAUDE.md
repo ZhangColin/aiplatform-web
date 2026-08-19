@@ -22,6 +22,17 @@
 - 样式：Tailwind CSS，用 `cn()` 合并类名
 - API 调用：通过 Next.js rewrite 代理 `/api/*` → 后端，前端直接 fetch
 
-## 开发流程
+## Agent skills
 
-严格按 Superpowers 技能流程执行：brainstorming → writing-plans → TDD → verification
+### Issue tracker
+
+Issue 跟踪在 GitHub Issues（ZhangColin/aiplatform-web），用 `gh` CLI 操作。See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+使用五个默认 triage 标签（needs-triage / needs-info / ready-for-agent / ready-for-human / wontfix）。See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context 布局：根目录 `CONTEXT.md` + `docs/adr/`。See `docs/agents/domain.md`.
+
