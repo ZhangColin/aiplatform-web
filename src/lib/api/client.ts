@@ -1,3 +1,5 @@
+import { buildLoginRedirectUrl } from "@/lib/auth/login-redirect";
+
 import { ApiError, type ApiEnvelopeMeta } from "./api-error";
 
 /** 后端统一信封（aiplatform-server ADR-0001）。实际字段以首个对接 issue 首跑 gen:api 实测为准。 */
@@ -27,12 +29,11 @@ let redirecting = false;
 function redirectToLogin() {
   if (redirecting) return;
   redirecting = true;
-  const returnTo = encodeURIComponent(
-    window.location.pathname + window.location.search,
-  );
   // 有意整页跳而非 client router：会话过期需丢弃全部内存态。spec 0004 §3
-  // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-  window.location.href = `/auth/login?returnTo=${returnTo}`;
+  window.location.href = buildLoginRedirectUrl(
+    window.location.pathname,
+    window.location.search,
+  );
 }
 
 function buildUrl(path: string, query: RequestOptions["query"]) {

@@ -1,12 +1,15 @@
 import Image from "next/image";
 
 import { ModeToggle } from "@/components/mode-toggle";
+import { UserMenu } from "@/components/user-menu";
 import { Button } from "@/components/ui/button";
 
 export default function Home() {
   return (
     <div className="relative flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <div className="absolute right-4 top-4">
+      <div className="absolute right-4 top-4 flex items-center gap-1">
+        {/* 用户区临时摆位（spec 0004 §5），随工程初始化 #1 的 Layout 挪到 sidebar footer */}
+        <UserMenu />
         <ModeToggle />
       </div>
       <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
