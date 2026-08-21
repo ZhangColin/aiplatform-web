@@ -1,12 +1,8 @@
-import { ApiError, type FieldError } from "./api-error";
+import { ApiError, type ApiEnvelopeMeta } from "./api-error";
 
 /** 后端统一信封（aiplatform-server ADR-0001）。实际字段以首个对接 issue 首跑 gen:api 实测为准。 */
-export type ApiResponse<T> = {
-  code?: string;
-  message?: string;
+export type ApiResponse<T> = ApiEnvelopeMeta & {
   data: T;
-  errors?: FieldError[];
-  requestId?: string;
 };
 
 /** 分页响应，page 为 1 基。原样返回，不再拆 items。 */
@@ -25,11 +21,6 @@ type RequestOptions = {
   query?: Record<string, QueryValue | QueryValue[] | undefined>;
 };
 
-type MutateOptions = RequestOptions & {
-  method: "POST" | "PUT" | "PATCH" | "DELETE";
-  body?: unknown;
-};
-
 /** 401 全局出口的并发去重：整页跳转期间可能并发触发多个 401。spec 0004 §3。 */
 let redirecting = false;
 
@@ -44,7 +35,7 @@ function redirectToLogin() {
   window.location.href = `/auth/login?returnTo=${returnTo}`;
 }
 
-function buildUrl(path: string, query: MutateOptions["query"]) {
+function buildUrl(path: string, query: RequestOptions["query"]) {
   const url = new URL(`/api${path}`, window.location.origin);
   for (const [key, value] of Object.entries(query ?? {})) {
     if (value === undefined) continue;

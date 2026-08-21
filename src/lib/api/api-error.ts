@@ -5,9 +5,8 @@ export type FieldError = {
   errorCode: string;
 };
 
-export type ApiErrorInit = {
-  /** HTTP 状态码，4xx / 5xx 的分派依据。 */
-  status: number;
+/** 信封 / 错误共有的元字段（ADR 0002）。 */
+export type ApiEnvelopeMeta = {
   /** 后端业务错误码，如 PRJ_001。 */
   code?: string;
   /** 后端中文 message，可直接 toast（sonner 全局出口）。 */
@@ -15,6 +14,11 @@ export type ApiErrorInit = {
   errors?: FieldError[];
   /** 对后端日志排障。 */
   requestId?: string;
+};
+
+export type ApiErrorInit = ApiEnvelopeMeta & {
+  /** HTTP 状态码，4xx / 5xx 的分派依据。 */
+  status: number;
 };
 
 /** 后端错误统一形态：薄 client 在非 2xx 时抛出，业务层只 catch 这一种。ADR 0002。 */
