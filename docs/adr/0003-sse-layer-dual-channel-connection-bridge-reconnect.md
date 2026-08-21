@@ -15,6 +15,7 @@
 ## 断线恢复与兜底
 
 - **重连 = 原生 EventSource 自动重连，封装层不接管退避**：原生白送 Last-Event-ID 请求头，正是后端补发缝的既定载体；自制 close+重开会丢掉它，接补发还得加查询参数契约（后端未承诺）。后端挂掉时的 ~3s 重试锤在单机单账号 dev 环境是无感小流量，锤出问题再进图。
+  - **修订（#16 落码，2026-08-21）**：「不接管」的边界细化——浏览器对**非 2xx 响应**会让 EventSource 直接 CLOSED 且不再自动重连（原生重连只覆盖断流）。此时探一次 `/api/me`：401 停手交全局 401 出口；非 401 按**原生同款节奏（~3s、无退避）再播种**重建连接，防后端重启 / 代理瞬时 5xx 让通道永久失活到刷新页面。该路径确实丢 Last-Event-ID，但 Phase A 两通道都永不补发（通知通道设计上就不补，agent 流补发未开），无损。
 - **重连成功（error 后的 onopen）→ 广谱 invalidate**：当前挂载 query 自然重拉，未挂载的下次挂载本就 refetch——事件不承担正确性，粗对齐零风险。
 - **轮询兜底 = 门控 refetchInterval**：活页面 query（工作台 / 项目详情 / 待办列表）挂 `refetchInterval: 15s`，门控条件 = 对应通道 status ≠ connected（列表类看通知通道、工作台看 agent 通道），连接健康时不空转；`refetchOnWindowFocus` 保持 Query 默认开。
 - **401 盲区**：EventSource 读不到状态码，会话过期只会表现为反复 error。连续 5 次失败探一次 `/api/me`——401 停手交给全局 401→BFF 登录流程（ADR 0002），200 继续原生重连。
@@ -33,7 +34,8 @@
 
 ## Consequences
 
-- 模块落点：`src/lib/sse/` 四件——`connection.ts`（原生 EventSource 封装：单例 / 建连 / 状态 / 失败计数 / 去重 / id 缝，StrictMode 双挂载幂等）、`events.ts`（手写判别联合镜像后端《SSE事件清单》名册——SSE 不进 swagger，这是唯一可行类型来源；文件头注释指正本，对接 issue 时对照更新）、`bridge.ts`（通知→失效注册表 + agent 流→streams 分发）、`provider.tsx`（"use client"，root layout，会话守卫建连）；React 侧只暴露 `useSseStatus()`。store：`src/lib/store/sse-status.ts` + `src/lib/store/agent-streams.ts`。
+- 模块落点：`src/lib/sse/` 四件——`connection.ts`（原生 EventSource 封装：单例 / 建连 / 状态 / 失败计数 / 去重 / id 缝，StrictMode 双挂载幂等）、`events.ts`（手写判别联合镜像后端《SSE事件清单》名册——SSE 不进 swagger，这是唯一可行类型来源；文件头注释指正本，对接 issue 时对照更新）、`bridge.ts`（通知→失效注册表 + agent 流→streams 分发）、`provider.tsx`（"use client"，root layout，会话守卫建连）；React 侧读口两个：`useSseStatus()` 与其派生的门控轮询值 `useSseFallbackPolling()`（轮询兜底的载体，#16 回填）。store：`src/lib/store/sse-status.ts` + `src/lib/store/agent-streams.ts`。
 - 执行票 #16：落码等后端片 1 swagger 就绪后的首个 SSE 对接 issue 解锁；届时一并实测 Next rewrite 对 SSE 的缓冲行为（后端 PoC ② 前端侧）。
 - 将来后端开 agent 流补发：Last-Event-ID 头（原生重连自带）+ 去重 Set 已就位，前端只加补发段落的呈现。
 - 多标签页各持一条通知连接——天然行为，不聚合。
+- **PoC ② 前端侧实测回填（2026-08-21，#16 冒烟）**：Next 16.3.1 dev（`next dev` + rewrites → 8888）对 SSE **不缓冲**——`content-type: text/event-stream` 保真透传、`:ping` 心跳按拍实时到达（keep-alive timeout=60）、Node 原生 EventSource 经代理建连并稳定持有；注释行心跳对 EventSource API 天然不可见，无需前端处理。prod standalone 未本机复验：`pnpm build` 会把 `.env.production` 的部署态 `BACKEND_URL`（容器主机名:8081）烧进 routes-manifest，属部署姿态而非 SSE 问题，上线时以同源真实后端复验即可。另：后端片 1a 只落通知通道管道，发射方（业务编排层）随 A3 就位——`POST /api/workspaces` 不触发 SSE 属预期，「通知→invalidate 生效」的活体验证留在首个 SSE 对接 issue。

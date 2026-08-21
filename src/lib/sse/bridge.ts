@@ -1,0 +1,164 @@
+import type { QueryClient } from "@tanstack/react-query";
+
+import { queryKeys } from "@/lib/api/keys";
+import { useAgentStreamsStore } from "@/lib/store/agent-streams";
+
+import type { SseEvent } from "./connection";
+import {
+  asNotificationEvent,
+  asPassthroughAgentEvent,
+  asPlatformAgentEvent,
+  parseSseEnvelope,
+  type NotificationEvent,
+} from "./events";
+
+/**
+ * 事件 → 状态桥（ADR 0003）：
+ * - 通知通道 = 声明式失效注册表，事件 type → 失效 key 前缀列表，粗粒度、不写业务 switch；
+ * - agent 通道 = 事件 → agent-streams store 分发（本文件是 store 唯一写入方）。
+ * 事件只让 UI 活、不承担正确性：终态事件同样只 invalidate，正确性永远走 REST。
+ */
+
+/**
+ * 通知事件 → 粗粒度失效前缀。键类型锁死为名册穷尽：正本新增 type 而
+ * events.ts / 此处漏登，typecheck 即红（对接 issue 时同步维护）。
+ */
+const NOTIFICATION_INVALIDATIONS = {
+  "workspace-created": [queryKeys.projects.all],
+  "stage-changed": [queryKeys.projects.all],
+  "preview-ready": [queryKeys.projects.all],
+  "workspace-destroyed": [queryKeys.projects.all],
+  "task-updated": [queryKeys.tasks.all, queryKeys.projects.all],
+} as const satisfies Record<NotificationEvent["type"], readonly (readonly unknown[])[]>;
+
+export function dispatchNotificationEvent(queryClient: QueryClient, event: SseEvent): void {
+  const envelope = parseSseEnvelope(event.data);
+  if (!envelope) return;
+  const notification = asNotificationEvent(envelope);
+  if (!notification) return;
+  for (const queryKey of NOTIFICATION_INVALIDATIONS[notification.type]) {
+    void queryClient.invalidateQueries({ queryKey });
+  }
+}
+
+/** 已知引擎透传名型 → 直入分段 kind（名册「通道二」引擎透传行；未知名型走 passthrough 段）。 */
+const PASSTHROUGH_SEGMENT_KINDS: Record<string, "text" | "reasoning" | "patch" | "tool"> = {
+  text: "text",
+  reasoning: "reasoning",
+  patch: "patch",
+  tool: "tool",
+};
+
+/** agent 流事件 → streams store（分段 id = SSE 完整事件 id，React key 白拿）。 */
+export function dispatchAgentEvent(event: SseEvent): void {
+  const envelope = parseSseEnvelope(event.data);
+  if (!envelope) return;
+  const store = useAgentStreamsStore.getState();
+
+  const platform = asPlatformAgentEvent(envelope);
+  if (platform) {
+    switch (platform.type) {
+      case "task-start": {
+        const { payload } = platform;
+        store.startRun({
+          runId: payload.runId,
+          projectId: payload.projectId,
+          prompt: payload.prompt,
+          model: payload.model,
+          engine: payload.engine,
+        });
+        return;
+      }
+      case "session-created": {
+        const { payload } = platform;
+        store.markSession(payload, payload.sessionId);
+        return;
+      }
+      case "role-assigned": {
+        const { payload } = platform;
+        store.appendSegment(payload, {
+          kind: "role",
+          id: event.id,
+          role: payload.role,
+          roleLabel: payload.roleLabel,
+          stage: payload.stage,
+          engine: payload.engine,
+        });
+        return;
+      }
+      case "knowledge-retrieved": {
+        const { payload } = platform;
+        store.appendSegment(payload, {
+          kind: "knowledge",
+          id: event.id,
+          items: payload.items,
+        });
+        return;
+      }
+      case "wait-raised": {
+        const { payload } = platform;
+        store.appendSegment(payload, {
+          kind: "wait",
+          id: event.id,
+          waitId: payload.waitId,
+          waitKind: payload.kind,
+          summary: payload.summary,
+        });
+        return;
+      }
+      case "wait-settled": {
+        const { payload } = platform;
+        store.appendSegment(payload, {
+          kind: "wait-settled",
+          id: event.id,
+          waitId: payload.waitId,
+          outcome: payload.outcome,
+        });
+        return;
+      }
+      case "error": {
+        const { payload } = platform;
+        store.appendSegment(payload, {
+          kind: "error",
+          id: event.id,
+          message: payload.message,
+        });
+        return;
+      }
+      case "task-finish": {
+        const { payload } = platform;
+        store.appendSegment(payload, {
+          kind: "finish",
+          id: event.id,
+          finish: payload.finish,
+        });
+        return;
+      }
+    }
+  }
+
+  const passthrough = asPassthroughAgentEvent(envelope);
+  if (!passthrough) return;
+  const { payload } = passthrough;
+  if (passthrough.type === "step-start" || passthrough.type === "step-finish") {
+    store.appendSegment(payload, {
+      kind: "step",
+      id: event.id,
+      phase: passthrough.type === "step-start" ? "start" : "finish",
+      data: payload.data,
+    });
+    return;
+  }
+  const kind = PASSTHROUGH_SEGMENT_KINDS[passthrough.type];
+  if (kind) {
+    store.appendSegment(payload, { kind, id: event.id, data: payload.data });
+  } else {
+    // 引擎透传未知名型：data 原样入段，Feed 兜底呈现
+    store.appendSegment(payload, {
+      kind: "passthrough",
+      id: event.id,
+      type: passthrough.type,
+      data: payload.data,
+    });
+  }
+}

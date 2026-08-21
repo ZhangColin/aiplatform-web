@@ -1,0 +1,155 @@
+import { QueryClient, QueryObserver } from "@tanstack/react-query";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { useAgentStreamsStore } from "@/lib/store/agent-streams";
+import { queryKeys } from "@/lib/api/keys";
+
+import { dispatchAgentEvent, dispatchNotificationEvent } from "./bridge";
+import type { SseEvent } from "./connection";
+
+function notificationEvent(type: string, payload: Record<string, unknown>): SseEvent {
+  return { id: `p1:${Math.random()}`, data: JSON.stringify({ type, payload, ts: "" }) };
+}
+
+/** 建一个 active query 并返回其 fetch 次数探针（invalidate → active query 重拉）。 */
+function observeActiveQuery(queryClient: QueryClient, key: readonly unknown[]) {
+  let fetches = 0;
+  const observer = new QueryObserver(queryClient, {
+    queryKey: key,
+    queryFn: async () => {
+      fetches += 1;
+      return { ok: true };
+    },
+  });
+  const unsubscribe = observer.subscribe(() => {});
+  return {
+    unsubscribe,
+    fetchCount: () => fetches,
+    /** 等当前 fetch 落定（success 态）——避免 invalidate 撞上 pending fetch 的竞态。 */
+    waitForSettled: () =>
+      vi.waitFor(() => {
+        expect(observer.getCurrentResult().isSuccess).toBe(true);
+      }),
+  };
+}
+
+describe("bridge · 通知 → invalidate", () => {
+  let queryClient: QueryClient;
+  const teardowns: Array<() => void> = [];
+
+  beforeEach(() => {
+    queryClient = new QueryClient();
+    queryClient.setDefaultOptions({ queries: { retry: false } });
+  });
+
+  afterEach(() => {
+    teardowns.splice(0).forEach((fn) => fn());
+    queryClient.clear();
+  });
+
+  it("workspace-created → projects 域 active query 重拉", async () => {
+    const projects = observeActiveQuery(queryClient, queryKeys.projects.all);
+    teardowns.push(projects.unsubscribe);
+    await projects.waitForSettled();
+
+    dispatchNotificationEvent(
+      queryClient,
+      notificationEvent("workspace-created", {
+        projectId: "p1",
+        projectName: "官网 demo",
+        container: "c1",
+        projectType: "WEBSITE",
+        engine: "opencode",
+      }),
+    );
+
+    await vi.waitFor(() => expect(projects.fetchCount()).toBe(2));
+  });
+
+  it("task-updated → tasks 与 projects 双域失效", async () => {
+    const tasks = observeActiveQuery(queryClient, queryKeys.tasks.all);
+    const projects = observeActiveQuery(queryClient, queryKeys.projects.all);
+    teardowns.push(tasks.unsubscribe, projects.unsubscribe);
+    await tasks.waitForSettled();
+    await projects.waitForSettled();
+
+    dispatchNotificationEvent(
+      queryClient,
+      notificationEvent("task-updated", { projectId: "p1", taskId: "t1", status: "SUBMITTED" }),
+    );
+
+    await vi.waitFor(() => {
+      expect(tasks.fetchCount()).toBe(2);
+      expect(projects.fetchCount()).toBe(2);
+    });
+  });
+
+  it("名册外 type 与坏数据：静默忽略，不抛不失效", async () => {
+    const projects = observeActiveQuery(queryClient, queryKeys.projects.all);
+    teardowns.push(projects.unsubscribe);
+    await projects.waitForSettled();
+
+    expect(() =>
+      dispatchNotificationEvent(queryClient, notificationEvent("no-such-type", { projectId: "p1" })),
+    ).not.toThrow();
+    expect(() => dispatchNotificationEvent(queryClient, { id: "x", data: "not json" })).not.toThrow();
+
+    await new Promise((r) => setTimeout(r, 20));
+    expect(projects.fetchCount()).toBe(1);
+  });
+});
+
+describe("bridge · agent 流 → streams store", () => {
+  beforeEach(() => {
+    useAgentStreamsStore.setState({ runs: {}, order: [] });
+  });
+
+  function agentEvent(type: string, payload: Record<string, unknown>, id = "run1:1"): SseEvent {
+    return { id, data: JSON.stringify({ type, payload, ts: "" }) };
+  }
+
+  it("task-start 建 run；text 透传入段（data 原样，id = SSE 事件 id）", () => {
+    dispatchAgentEvent(
+      agentEvent("task-start", { projectId: "p1", runId: "run1", prompt: "实现表单", model: "m1" }),
+    );
+    dispatchAgentEvent(
+      agentEvent("text", { projectId: "p1", runId: "run1", data: { text: "最终文本" } }, "run1:2"),
+    );
+
+    const run = useAgentStreamsStore.getState().runs["run1"];
+    expect(run).toMatchObject({ projectId: "p1", prompt: "实现表单", status: "running" });
+    expect(run.segments).toEqual([{ kind: "text", id: "run1:2", data: { text: "最终文本" } }]);
+  });
+
+  it("wait-raised → waiting + wait 段；task-finish → finished + 终态段", () => {
+    dispatchAgentEvent(
+      agentEvent("task-start", { projectId: "p1", runId: "run1" }),
+    );
+    dispatchAgentEvent(
+      agentEvent("wait-raised", { projectId: "p1", runId: "run1", waitId: "w1", kind: "PERMISSION", summary: "pnpm build" }, "run1:5"),
+    );
+    expect(useAgentStreamsStore.getState().runs["run1"].status).toBe("waiting");
+
+    dispatchAgentEvent(
+      agentEvent("task-finish", { projectId: "p1", runId: "run1", sessionId: "s1", finish: "completed" }, "run1:9"),
+    );
+    const run = useAgentStreamsStore.getState().runs["run1"];
+    expect(run.status).toBe("finished");
+    expect(run.segments).toEqual([
+      { kind: "wait", id: "run1:5", waitId: "w1", waitKind: "PERMISSION", summary: "pnpm build" },
+      { kind: "finish", id: "run1:9", finish: "completed" },
+    ]);
+  });
+
+  it("未知透传 type → passthrough 段（开放集合不丢事件）；坏数据静默忽略", () => {
+    dispatchAgentEvent(
+      agentEvent("part-updated", { projectId: "p1", runId: "run1", data: { x: 1 } }, "run1:3"),
+    );
+    expect(() => dispatchAgentEvent({ id: "y", data: "not json" })).not.toThrow();
+
+    const run = useAgentStreamsStore.getState().runs["run1"];
+    expect(run.segments).toEqual([
+      { kind: "passthrough", id: "run1:3", type: "part-updated", data: { x: 1 } },
+    ]);
+  });
+});

@@ -1,0 +1,15 @@
+import path from "node:path";
+
+import { defineConfig } from "vitest/config";
+
+export default defineConfig({
+  resolve: {
+    alias: { "@": path.resolve(import.meta.dirname, "src") },
+  },
+  test: {
+    // 纯逻辑单测：SSE 层四个 seam（store 驱逐 / 信封解析 / 连接状态机 / 失效桥）。
+    // 浏览器 API（EventSource / fetch / window）在各测试内 stub，不引入 DOM 环境。
+    environment: "node",
+    include: ["src/**/*.test.ts"],
+  },
+});

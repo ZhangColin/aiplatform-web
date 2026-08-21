@@ -5,6 +5,7 @@ import { QueryProvider } from "@/components/query-provider";
 import { ThemeProvider } from "@/components/theme-provider";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Toaster } from "@/components/ui/sonner";
+import { SseProvider } from "@/lib/sse/provider";
 
 import "./globals.css";
 
@@ -38,7 +39,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           disableTransitionOnChange
         >
           <QueryProvider>
-            <TooltipProvider>{children}</TooltipProvider>
+            <SseProvider>
+              <TooltipProvider>{children}</TooltipProvider>
+            </SseProvider>
             <Toaster />
           </QueryProvider>
         </ThemeProvider>
