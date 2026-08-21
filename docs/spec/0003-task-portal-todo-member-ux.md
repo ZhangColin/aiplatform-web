@@ -89,7 +89,7 @@ ADR 0002 / 0003 指向；A4 `task-updated` SSE 触发任务列表 / 详情 / 待
 
 ## 6. 前后端协作动作
 
-- **发 issue 给 aiplatform-server**：任务附件 / 截图上传通道从 fog（v1 文字复现）提为 v1。理由：Bug 无截图对复测效率影响大；attachments 字段已留缝，通道是主要缺口。——草稿经用户确认后发出，链接回填本节。
+- **已发 issue 给 aiplatform-server**：[任务附件/截图上传通道：建议从 fog 提为 v1](https://github.com/ZhangColin/aiplatform-server/issues/31)。理由：Bug 无截图对复测效率影响大；attachments 字段已留缝，通道是主要缺口。后端不接则截图位降级隐藏（§2.5）。
 
 ## 7. 到功能点再定（不在本 spec 锁死）
 
