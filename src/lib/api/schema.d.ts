@@ -4,6 +4,28 @@
  */
 
 export interface paths {
+    "/auth/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 登出
+         * @description 先取 id_token 作 hint 再删本地会话，清 aiplatform_session cookie 并 302 到
+         *     identity RP-Initiated Logout（清 identity 侧 SSO 会话），identity 按
+         *     post_logout_redirect_uri 白名单 302 回前端首页。前端以 form POST 姿态调用。
+         */
+        post: operations["logout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workspaces": {
         parameters: {
             query?: never;
@@ -46,6 +68,52 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 登录发起
+         * @description 种 oauth_txn 事务 cookie（state:nonce:returnTo，600s）并 302 到 identity
+         *     /authorize。returnTo 只接受单个 / 开头的同源相对路径（#32，非法回落 /），
+         *     登录成功后回跳该路径。
+         */
+        get: operations["login"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 授权码回调
+         * @description identity 302 落点（经前端 3333 同源代理）。state 与事务 cookie 精确比对 →
+         *     换 token（含 JWKS RS256 验签 + iss/aud/exp/nonce）→ 账号 upsert → 种
+         *     aiplatform_session 并 302 回 returnTo。失败 302 回 /?error=state_mismatch
+         *     或 /?error=exchange_failed（identity 拒绝授权只带 error 不带 code 时同走
+         *     exchange_failed；具体原因只进服务端日志）。
+         */
+        get: operations["callback"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workspaces/{workspaceId}": {
         parameters: {
             query?: never;
@@ -65,6 +133,26 @@ export interface paths {
          * @description 级联清理：容器（dev/pg/redis）→ network → 卷 → 库记录。
          */
         delete: operations["destroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 当前登录账号
+         * @description 凭 aiplatform_session 会话返回 accountId + displayName；无会话 401（统一信封）。
+         */
+        get: operations["me"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -168,6 +256,27 @@ export interface components {
             /** Format: int32 */
             exitCode?: number;
         };
+        ApiResponseMeResponse: {
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["MeResponse"];
+            requestId?: string;
+            errors?: components["schemas"]["FieldError"][];
+        };
+        /** @description 当前登录账号 */
+        MeResponse: {
+            /**
+             * @description 账号 id（内部 TSID，字符串承载——超出 JS 安全整数范围）
+             * @example 3897654321098765432
+             */
+            accountId?: string;
+            /**
+             * @description 显示名（nickname→name→preferred_username→sub 推导）
+             * @example 张三
+             */
+            displayName?: string;
+        };
         SseEmitter: {
             /** Format: int64 */
             timeout?: number;
@@ -189,6 +298,26 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    logout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                aiplatform_session?: string;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     create: {
         parameters: {
             query?: never;
@@ -240,6 +369,50 @@ export interface operations {
             };
         };
     };
+    login: {
+        parameters: {
+            query?: {
+                /** @description 登录后回跳路径（同源相对路径，非法回落 /） */
+                returnTo?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    callback: {
+        parameters: {
+            query?: {
+                code?: string;
+                state?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: {
+                oauth_txn?: string;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     get: {
         parameters: {
             query?: never;
@@ -282,6 +455,26 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseVoid"];
+                };
+            };
+        };
+    };
+    me: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseMeResponse"];
                 };
             };
         };

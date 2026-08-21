@@ -2,12 +2,13 @@ import { useQuery } from "@tanstack/react-query";
 
 import { api } from "@/lib/api/client";
 import { queryKeys } from "@/lib/api/keys";
+import type { components } from "@/lib/api/schema";
 
-/** /api/me 最小契约（A2 §3）。schema.d.ts 已就绪但该端点尚未进 swagger（A2 未落），后端补齐后切 schema.d.ts 类型。 */
-export type Me = {
-  accountId: string;
-  displayName: string;
-};
+/**
+ * 会话身份（A2 §3）：形状取 gen:api 生成物，accountId 为字符串 TSID（超 JS 安全整数），禁转 Number。
+ * Required 收紧：spec 0004 §5 最小契约两字段必有；swagger（springdoc）未标 required，投影恢复必填。
+ */
+export type Me = Required<components["schemas"]["MeResponse"]>;
 
 /**
  * 会话身份（spec 0004 §5）：staleTime Infinity——会话内不重拉，
