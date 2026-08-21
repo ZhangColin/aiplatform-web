@@ -59,6 +59,10 @@ _Avoid_: 空态、loading 占位
 验收/开发中用户新想法的暂存（记入项目，v1 不自动开期）。验收门卡与工作台右栏双入口。
 _Avoid_: 需求变更队列（变更走对话必填说明，不进池）
 
+**路由守卫（Route Guard）**:
+UX 层的登录态检查：middleware 验 `aiplatform_session` cookie 存在性（不透明 id，不验真），缺失则 302 到 `/auth/login` 并携带 returnTo 回跳参数。验真与权威拦截 = 后端 401 全局出口。v1 只验登录态，三门户无差别。spec 0004。
+_Avoid_: 权限路由 / 角色路由（v1 无角色）、前端验会话真伪（不透明 id 做不到）
+
 **对接 issue**:
 后端一块 swagger 就绪后发给本仓库的执行工作项（直接做，不进 wayfinder 图）。
 _Avoid_: 联调单
