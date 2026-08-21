@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api/client";
 import { queryKeys } from "@/lib/api/keys";
 
-/** /api/me 最小契约（A2 §3）；待首个对接 issue 首跑 gen:api 后切 schema.d.ts 类型。 */
+/** /api/me 最小契约（A2 §3）。schema.d.ts 已就绪但该端点尚未进 swagger（A2 未落），后端补齐后切 schema.d.ts 类型。 */
 export type Me = {
   accountId: string;
   displayName: string;
