@@ -5,7 +5,7 @@
 ## 技术栈
 
 - Next.js（App Router）/ React / TypeScript（strict）
-- Tailwind CSS v4 + shadcn/ui 全量 / Zustand / pnpm
+- Tailwind CSS v4 + shadcn/ui 全量 / TanStack Query + Zustand / pnpm
 - 路径别名：`@/*` → `./src/*`，工具函数：`@/lib/utils`（cn）
 
 ## 常用命令
@@ -18,9 +18,9 @@
 ## 编码规范
 
 - 函数组件 + hooks，禁止 class 组件
-- 状态管理：Zustand store，放 `src/lib/store/`
+- 状态管理三分法：REST 服务端状态 → TanStack Query（key 工厂 `src/lib/api/keys.ts`）；流式/纯 UI 状态 → Zustand store，放 `src/lib/store/`；一次性局部状态 → 组件 state
 - 样式：Tailwind CSS，用 `cn()` 合并类名；UI 组件一律取 `@/components/ui/`（全量已备），缺的 `pnpm dlx shadcn@latest add`，图标用 lucide
-- API 调用：通过 Next.js rewrite 代理 `/api/*` → 后端，前端直接 fetch
+- API 调用：薄 client `src/lib/api/client.ts`（相对路径 `/api/*`，Next.js rewrite 代理 → 后端）；类型用 `pnpm gen:api` 从 swagger 生成（`src/lib/api/schema.d.ts`），不手写请求类型
 
 ## Agent skills
 
