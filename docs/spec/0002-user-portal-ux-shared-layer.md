@@ -45,7 +45,7 @@ footer   用户 + 主题切换
 - **中 主面板 tabs**：预览（浏览器铬 + 「有更新·点击刷新」+ 原型/系统 badge）/ 文档（需求纪要，交付后切换为交付说明 DELIVERY）；工具条右侧 = 右栏开关；将来的工具/信息面板在此生长。
 - **右 呼出面板**：项目信息（当初一句话 / 当前环节 / 更新时间）+ 旅程（六步竖排）+ 下一期想法池（输入 + 列表）。
   - **想法池 = demand-pool 对接（#20 落定）**：输入提交 `POST …/demand-pool {content}`（≤2000 必填，空内容前端校验拦截）；列表 `GET`（新→旧）。`kind`/`source` **前端一律不传**（缺省 = USER）、不暴露选择器（用户禁词口径；BUG/测试/验收侧入口 v1 不做）；展示用 `*Name` 字段。交付后保留。
-  - **用量简版（#20 落定）**：右栏项目信息区放 `GET …/usage` 简版——`total` + `byRole` 主表 / `byModel` 折叠，五档 token 数（input/output/cacheRead/cacheWrite/reasoning）。金额与按期聚合随后端 #29，不在本版。
+  - **用量卡（#20 简版 → #24 升级落定，后端 #29 已收口）**：右栏项目信息区放 `GET …/usage`，自上而下——① 总 token description → ② **平台成本**行（`cost` 币种分桶平铺：ISO 4217 币种码 + 等宽数字固定 4 位小数右对齐，不相加不折算；空对象显「—」）→ ③ 未配价提示（`unpriced` 非空时 muted 一行「部分用量未配价（N 档），平台成本不含这些分量」，档位明细走 Collapsible 小列表）→ ④ `byRole` 主表 → ⑤ `byIteration` 折叠（按 seq 升序，null 沉底标签「往期」；表尾「期后修复」差额行 = total − Σ期桶的前端机械减法，仅差额 >0 时显，只有 token 无成本——cost 无按期维度不假装折算）→ ⑥ `byModel` 折叠。五档 token 数（input/output/cacheRead/cacheWrite/reasoning）。口径：金额一律标「平台成本」，禁「价格/费用/金额」措辞；`byRole` 中 roleLabel=null 的用途标记桶映射 FIX→「期后修复」、RESUME→「恢复执行」，未知 code 落「—」。
 - **已交付**：对话区收尾卡指向「文档」页；文档页 = 交付说明 + 源码包 / 使用说明书下载；想法池保留（下一期）。源码包下载（#20 落定）= `GET …/source-package` 直挂 `<a download>`——binary 流**不走 ApiResponse 信封**（ADR-0001 修订例外），client 旁路统一解包。
 
 ## 5. 用户侧文案口径（票面红线：用户不懂技术）
@@ -65,7 +65,7 @@ footer   用户 + 主题切换
 - **主链数据源**：`GET /api/projects/{id}` 的 `stages[]`（主链定义序列：`name`/`label`/`defaultRole?`/`gateActor?`/`terminal`，有序）与 `gate: {actor, ready}`（无门段/已收口 = `null`）——进度条按数据渲染、门按钮就绪点亮均以此为源（后端 #24 已收口进 swagger；原「先静态渲染六段」的过渡计划作废）。
 - **预览（落定）**：`GET /api/projects/{id}/preview` → `{url}`；无 nonce（iframe sandbox 三允许、不给 same-origin 已隔离）；「有更新」信号 = SSE `preview-ready`，刷新 = 手动重挂 iframe 不自动。
 - **驳回理由（展示性瞬时态）**：SSE `stage-changed`（`rejected:true, reason`）的载荷需页内呈现（REST 详情无此字段）——通知通道仍以失效为主，载荷展示走轻量 store 白名单（桥为唯一写入方，模式同 streams store；正确性仍以 REST 重查为准）。
-- **周边面数据源（#20 对接，后端 #24 已收口）**：想法池 `GET/POST …/demand-pool`；归档 `POST …/archive`（详情/列表随附 `status`/`statusName`/`archived`）；列表过滤 `GET /api/projects?status=1|2|3`（1=开发中 2=存在待办 3=已归档；缺省 all）；源码包 `GET …/source-package`（binary）；用量 `GET …/usage`（`total/byModel/byRole`，五档 token）。
+- **周边面数据源（#20 对接，后端 #24 已收口）**：想法池 `GET/POST …/demand-pool`；归档 `POST …/archive`（详情/列表随附 `status`/`statusName`/`archived`）；列表过滤 `GET /api/projects?status=1|2|3`（1=开发中 2=存在待办 3=已归档；缺省 all）；源码包 `GET …/source-package`（binary）；用量 `GET …/usage`（`total/cost/unpriced/byModel/byRole/byIteration`，五档 token + 平台成本分桶；#24 升级，后端 #29 已收口）。
 - **枚举口径（#20 triage 落定；#34 已收口）**：枚举 JSON 双向统一 **Integer code** + 随附 `*Name` 展示名字段（aiplatform-server#34 修正 swagger 失真，`gen:api` 已刷新）。前端纪律：**展示一律走 `*Name` 字段、提交枚举一律缺省不传**——枚举值本身不进消费逻辑，后端再调 code 表不影响前端。
 
 ## 7. 到功能点再定（不在本 spec 锁死）
@@ -73,7 +73,7 @@ footer   用户 + 主题切换
 - 通知触达细节（业务文档 §5：站内待办、需求端门嵌项目详情——已按此定，提醒方式后议）。
 - ~~预览真实集成（等 A3 swagger）~~ → 已落定，见 §6。
 - 「最近的项目」条数与排序口径；文档面板纪要的数据源（等后端产物接口）。
-- 用量金额与按期聚合呈现（简版五档已随 #20 定，见 §4/§6；完整形态等后端 #29）。
+- ~~用量金额与按期聚合呈现~~ → 已随 #24 triage 落定（平台成本分桶 + 未配价标注 + byIteration），见 §4/§6。
 - 需求端是否需要「待处理」聚合视图（当前靠列表卡 amber 行 + 工作台徽章；用户量小先不做）。
 
 ## 8. 原型资产
