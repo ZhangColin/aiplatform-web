@@ -123,10 +123,12 @@ export function PortalSidebar({ portal, groups }: PortalSidebarProps) {
       <SidebarFooter>
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton size="sm" className="text-muted-foreground">
+            {/* 两个独立触发器（UserMenu/ModeToggle 各自是按钮），不能裹进
+                SidebarMenuButton——button 套 button 是非法嵌套，hydration 必炸。 */}
+            <div className="flex items-center gap-1 px-1 text-muted-foreground group-data-[collapsible=icon]:flex-col group-data-[collapsible=icon]:px-0">
               <UserMenu />
               <ModeToggle />
-            </SidebarMenuButton>
+            </div>
           </SidebarMenuItem>
         </SidebarMenu>
       </SidebarFooter>

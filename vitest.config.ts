@@ -8,8 +8,9 @@ export default defineConfig({
   },
   test: {
     // 纯逻辑单测：SSE 层四个 seam（store 驱逐 / 信封解析 / 连接状态机 / 失效桥）。
+    // .tsx 为用 renderToStaticMarkup 的组件 SSR 断言（node 环境即可，不引入 DOM）。
     // 浏览器 API（EventSource / fetch / window）在各测试内 stub，不引入 DOM 环境。
     environment: "node",
-    include: ["src/**/*.test.ts"],
+    include: ["src/**/*.test.{ts,tsx}"],
   },
 });
