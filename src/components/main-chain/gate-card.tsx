@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
-import { ApiError } from "@/lib/api/api-error";
+import { errorText } from "@/lib/api/api-error";
 import type { GateView } from "@/lib/main-chain/project";
 import { useApproveStage, useRejectStage } from "@/hooks/use-project";
 import { cn } from "@/lib/utils";
@@ -175,9 +175,4 @@ export function GateCard({
       </CardContent>
     </Card>
   );
-}
-
-/** 409 兜底：ApiError 直出后端 message；其余给通用文案。 */
-function errorText(error: unknown): string {
-  return error instanceof ApiError ? error.message : "操作失败，请稍后重试";
 }

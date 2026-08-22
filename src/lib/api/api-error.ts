@@ -37,3 +37,8 @@ export class ApiError extends Error {
     this.requestId = init.requestId;
   }
 }
+
+/** toast 兜底文案：ApiError 直出后端中文 message（ADR 0002，如 409 PRJ_013），其余给通用 fallback。 */
+export function errorText(error: unknown, fallback = "操作失败，请稍后重试"): string {
+  return error instanceof ApiError ? error.message : fallback;
+}

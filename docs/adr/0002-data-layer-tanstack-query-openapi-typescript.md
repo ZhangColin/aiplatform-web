@@ -6,7 +6,7 @@
 
 - **TanStack Query vs 手写 hooks vs RSC 数据获取**：选 Query。手写要重造缓存去重、失效传播、重试、竞态处理；RSC fetch 缓存的失效靠 `router.refresh()`，与「门户常开 + SSE 驱动失效」形态桥接别扭。CC（Code-Canvas）实测同模式跑通：Query 5 + SSE 事件只做 invalidate + query key 工厂 + 处处重试——服务端是唯一真相源。Zustand 分工收窄：只放 REST 拿不到的过程状态（agent 直播 streams 表、SSE 连接状态）+ 纯 UI 状态；CC 反面教训是流式状态放组件 `useState`（窄屏切页签即丢）。
 - **orval vs openapi-typescript vs 手写类型**：选 openapi-typescript。orval 连 TanStack Query hooks 一起生成看似省样板，但 query key 藏在生成物里——SSE→invalidate 模式下 **key 工厂是核心资产**，失效逻辑、乐观更新、失效粒度都要与生成物搏斗，`ApiResponse` 解包还需 custom mutator；openapi-typescript 只产一个类型文件、零运行时，网络出口单一（CC 正是此模式：OpenAPI→类型、`lib/api.ts` 唯一网络出口）。手写类型直接否——违背「swagger 唯一契约」，必然漂移。
-- **错误处理：薄 client 统一解包 vs 逐处判断**：选统一解包。2xx → 返回 `data`（unwrap `ApiResponse`）或 `PageResponse` 原样；非 2xx → `throw ApiError`。业务层不见信封，只处理业务数据与异常。
+- **错误处理：薄 client 统一解包 vs 逐处判断**：选统一解包。2xx → 返回 `data`（unwrap `ApiResponse`）或 `PageResponse` 原样；非 2xx → `throw ApiError`。业务层不见信封，只处理业务数据与异常。**binary 例外（#20 起）**：`application/gzip` 等二进制端点（源码包下载）不走信封也不走薄 client——直挂 `<a download>` 由浏览器经同源 rewrite 下载（后端 ADR-0001 修订例外）。
 
 ## Consequences
 

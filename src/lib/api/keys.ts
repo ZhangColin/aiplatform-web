@@ -22,6 +22,12 @@ export const queryKeys = {
     detail: (id: string) => ["projects", id] as const,
     /** 预览地址（挂 projects 域下，通知通道粗粒度失效天然覆盖点亮重拉）。 */
     preview: (id: string) => ["projects", id, "preview"] as const,
+    /** 列表（过滤参数进 key；status 缺省 = all——同名参数是过滤视图非项目三态）。 */
+    list: (status?: number) => ["projects", "list", status ?? "all"] as const,
+    /** 想法池条目（新→旧）。 */
+    demandPool: (id: string) => ["projects", id, "demand-pool"] as const,
+    /** 用量简版（五档 token）。 */
+    usage: (id: string) => ["projects", id, "usage"] as const,
   },
   tasks: {
     all: ["tasks"] as const,

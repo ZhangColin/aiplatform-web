@@ -3,10 +3,12 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api/client";
 import { queryKeys } from "@/lib/api/keys";
 import type { components } from "@/lib/api/schema";
+import { mapStagesToJourney } from "@/lib/main-chain/journey";
 import {
   normalizeProjectDetail,
   type ProjectDetailResponse,
 } from "@/lib/main-chain/project";
+import { deriveStageProgress } from "@/lib/main-chain/stages";
 import { useSseFallbackPolling } from "@/lib/sse/provider";
 
 /**
@@ -53,7 +55,11 @@ export function useRejectStage(projectId: string) {
   });
 }
 
-function seedAndInvalidate(
+/**
+ * 写操作 200 返回最新详情的统一收口（门操作 / 归档共用）：先播种详情缓存再
+ * 失效项目域（粗粒度失效顺带重拉列表 / 徽章等）；正确性始终以 REST 为准。
+ */
+export function seedAndInvalidate(
   queryClient: ReturnType<typeof useQueryClient>,
   projectId: string,
   raw: ProjectDetailResponse,
@@ -78,4 +84,19 @@ export function useProjectPreview(projectId: string | undefined) {
     enabled: projectId !== undefined,
     refetchInterval: fallbackPolling,
   });
+}
+
+/**
+ * 详情 + 旅程推导一步到位（列表卡 / 右栏 / 工作台顶栏共用的消费收口）：
+ * `stages[]` → 段序列推导 → 六步映射，各呈现点不再自行拼 derive + map 组合
+ * （spec 0002 §5：映射表归通用层，呈现只消费）。
+ */
+export function useProjectJourney(projectId: string | undefined) {
+  const query = useProject(projectId);
+  const progress = query.data
+    ? deriveStageProgress(query.data.stages, query.data.stage)
+    : null;
+  const steps = progress ? mapStagesToJourney(progress) : [];
+  const current = steps.find((step) => step.status === "current");
+  return { ...query, progress, steps, current };
 }
