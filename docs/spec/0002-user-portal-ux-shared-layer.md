@@ -32,7 +32,10 @@ footer   用户 + 主题切换
 ## 3. 需求端三面
 
 1. **新建项目**（门户首页/落地页，无页头 Trigger，整页 hero）：CC 框复刻——渐变光晕（focus 加深）、大内边距卡式输入、圆角发送钮；下方「最近的项目」限 4 条 + 「查看全部」→ 项目列表页（项目数增长不受影响）。一句话提交 → 建项目直进工作台对话（顾问第一轮问答卡就位）。
-2. **项目列表页**（非工作台页同壳，页头 = Trigger + 标题 + 说明）：卡片网格 = emoji + 名 + 当初一句话 + 六步 mini 进度 + 「需要你：xxx」amber 行（或安心态行 + eta）+ 更新时间。
+2. **项目列表页**（非工作台页同壳，页头 = Trigger + 标题 + 说明）：卡片网格 = emoji + 名 + 当初一句话 + 六步 mini 进度 + 「需要你：xxx」amber 行（或安心态行 + eta）+ 更新时间。列表过滤与归档（#20 落定）：
+   - **Segmented 四态过滤**：全部（缺省，不传 `status`；响应中 `archived:true` 的项前端过滤不渲染——默认视图不见已归档）/ 进行中 `active` / 待处理 `pending`（= 门就绪或有待处理等待点，对应卡上 amber「需要你」行）/ 已归档 `archived`。不依赖后端 all 的归档语义假设，防御性本地过滤。
+   - **归档操作**：卡片下拉菜单「归档」→ dialog 二次确认（明示单向不可逆）→ `POST …/archive` → invalidate 列表/详情；重复归档 409 `PRJ_013` 走统一错误提示。归档成功的项目从「全部」消失，可从「已归档」找回（灰态卡）。
+   - **sidebar 项目列表** = 未归档口径（同「全部」）。
 3. **项目详情 = 用户工作台**（§4）。
 
 ## 4. 用户工作台（D 融合壳的需求端配置）
@@ -41,7 +44,9 @@ footer   用户 + 主题切换
 - **左 Agent 区**（对话，单模式——需求端无直播/待处理模式）：顾问消息流 + 系统胶囊（项目动态）+ **问答卡 / 门卡嵌流底** + 安心卡 + 底部输入（补充需求/提问；改动必填说明口径写进 placeholder）。
 - **中 主面板 tabs**：预览（浏览器铬 + 「有更新·点击刷新」+ 原型/系统 badge）/ 文档（需求纪要，交付后切换为交付说明 DELIVERY）；工具条右侧 = 右栏开关；将来的工具/信息面板在此生长。
 - **右 呼出面板**：项目信息（当初一句话 / 当前环节 / 更新时间）+ 旅程（六步竖排）+ 下一期想法池（输入 + 列表）。
-- **已交付**：对话区收尾卡指向「文档」页；文档页 = 交付说明 + 源码包 / 使用说明书下载；想法池保留（下一期）。
+  - **想法池 = demand-pool 对接（#20 落定）**：输入提交 `POST …/demand-pool {content}`（≤2000 必填，空内容前端校验拦截）；列表 `GET`（新→旧）。`kind`/`source` **前端一律不传**（缺省 = USER）、不暴露选择器（用户禁词口径；BUG/测试/验收侧入口 v1 不做）；展示用 `*Name` 字段。交付后保留。
+  - **用量简版（#20 落定）**：右栏项目信息区放 `GET …/usage` 简版——`total` + `byRole` 主表 / `byModel` 折叠，五档 token 数（input/output/cacheRead/cacheWrite/reasoning）。金额与按期聚合随后端 #29，不在本版。
+- **已交付**：对话区收尾卡指向「文档」页；文档页 = 交付说明 + 源码包 / 使用说明书下载；想法池保留（下一期）。源码包下载（#20 落定）= `GET …/source-package` 直挂 `<a download>`——binary 流**不走 ApiResponse 信封**（ADR-0001 修订例外），client 旁路统一解包。
 
 ## 5. 用户侧文案口径（票面红线：用户不懂技术）
 
@@ -60,12 +65,15 @@ footer   用户 + 主题切换
 - **主链数据源**：`GET /api/projects/{id}` 的 `stages[]`（主链定义序列：`name`/`label`/`defaultRole?`/`gateActor?`/`terminal`，有序）与 `gate: {actor, ready}`（无门段/已收口 = `null`）——进度条按数据渲染、门按钮就绪点亮均以此为源（后端 #24 已收口进 swagger；原「先静态渲染六段」的过渡计划作废）。
 - **预览（落定）**：`GET /api/projects/{id}/preview` → `{url}`；无 nonce（iframe sandbox 三允许、不给 same-origin 已隔离）；「有更新」信号 = SSE `preview-ready`，刷新 = 手动重挂 iframe 不自动。
 - **驳回理由（展示性瞬时态）**：SSE `stage-changed`（`rejected:true, reason`）的载荷需页内呈现（REST 详情无此字段）——通知通道仍以失效为主，载荷展示走轻量 store 白名单（桥为唯一写入方，模式同 streams store；正确性仍以 REST 重查为准）。
+- **周边面数据源（#20 对接，后端 #24 已收口）**：想法池 `GET/POST …/demand-pool`；归档 `POST …/archive`（详情/列表随附 `status`/`statusLabel`/`archived`）；列表过滤 `GET /api/projects?status=active|pending|archived`（缺省 all）；源码包 `GET …/source-package`（binary）；用量 `GET …/usage`（`total/byModel/byRole`，五档 token）。
+- **枚举口径（#20 triage 落定）**：swagger 实测枚举均为 **string enum**（`REQUIREMENT|BUG` 等），与对接票声明的「Integer code（BaseEnum）」不符——已发 aiplatform-server#34 要求后端统一为 Integer code + `*Name`。前端纪律：**展示一律走 `*Name` 字段、提交枚举一律缺省不传**，使 #34 落地后仅需重跑 `gen:api` 即适配，不改消费逻辑。
 
 ## 7. 到功能点再定（不在本 spec 锁死）
 
 - 通知触达细节（业务文档 §5：站内待办、需求端门嵌项目详情——已按此定，提醒方式后议）。
 - ~~预览真实集成（等 A3 swagger）~~ → 已落定，见 §6。
 - 「最近的项目」条数与排序口径；文档面板纪要的数据源（等后端产物接口）。
+- 用量金额与按期聚合呈现（简版五档已随 #20 定，见 §4/§6；完整形态等后端 #29）。
 - 需求端是否需要「待处理」聚合视图（当前靠列表卡 amber 行 + 工作台徽章；用户量小先不做）。
 
 ## 8. 原型资产
