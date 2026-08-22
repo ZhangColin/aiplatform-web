@@ -33,7 +33,7 @@ footer   用户 + 主题切换
 
 1. **新建项目**（门户首页/落地页，无页头 Trigger，整页 hero）：CC 框复刻——渐变光晕（focus 加深）、大内边距卡式输入、圆角发送钮；下方「最近的项目」限 4 条 + 「查看全部」→ 项目列表页（项目数增长不受影响）。一句话提交 → 建项目直进工作台对话（顾问第一轮问答卡就位）。
 2. **项目列表页**（非工作台页同壳，页头 = Trigger + 标题 + 说明）：卡片网格 = emoji + 名 + 当初一句话 + 六步 mini 进度 + 「需要你：xxx」amber 行（或安心态行 + eta）+ 更新时间。列表过滤与归档（#20 落定）：
-   - **Segmented 四态过滤**：全部（缺省，不传 `status`；响应中 `archived:true` 的项前端过滤不渲染——默认视图不见已归档）/ 进行中 `active` / 待处理 `pending`（= 门就绪或有待处理等待点，对应卡上 amber「需要你」行）/ 已归档 `archived`。不依赖后端 all 的归档语义假设，防御性本地过滤。
+   - **Segmented 四态过滤**：全部（缺省，不传 `status`；响应中 `archived:true` 的项前端过滤不渲染——默认视图不见已归档）/ 进行中 `status=1` / 待处理 `status=2`（= 门就绪或有待处理等待点，对应卡上 amber「需要你」行）/ 已归档 `status=3`。Integer code（后端 #34 统一口径）；不依赖后端 all 的归档语义假设，防御性本地过滤。
    - **归档操作**：卡片下拉菜单「归档」→ dialog 二次确认（明示单向不可逆）→ `POST …/archive` → invalidate 列表/详情；重复归档 409 `PRJ_013` 走统一错误提示。归档成功的项目从「全部」消失，可从「已归档」找回（灰态卡）。
    - **sidebar 项目列表** = 未归档口径（同「全部」）。
 3. **项目详情 = 用户工作台**（§4）。
@@ -65,8 +65,8 @@ footer   用户 + 主题切换
 - **主链数据源**：`GET /api/projects/{id}` 的 `stages[]`（主链定义序列：`name`/`label`/`defaultRole?`/`gateActor?`/`terminal`，有序）与 `gate: {actor, ready}`（无门段/已收口 = `null`）——进度条按数据渲染、门按钮就绪点亮均以此为源（后端 #24 已收口进 swagger；原「先静态渲染六段」的过渡计划作废）。
 - **预览（落定）**：`GET /api/projects/{id}/preview` → `{url}`；无 nonce（iframe sandbox 三允许、不给 same-origin 已隔离）；「有更新」信号 = SSE `preview-ready`，刷新 = 手动重挂 iframe 不自动。
 - **驳回理由（展示性瞬时态）**：SSE `stage-changed`（`rejected:true, reason`）的载荷需页内呈现（REST 详情无此字段）——通知通道仍以失效为主，载荷展示走轻量 store 白名单（桥为唯一写入方，模式同 streams store；正确性仍以 REST 重查为准）。
-- **周边面数据源（#20 对接，后端 #24 已收口）**：想法池 `GET/POST …/demand-pool`；归档 `POST …/archive`（详情/列表随附 `status`/`statusLabel`/`archived`）；列表过滤 `GET /api/projects?status=active|pending|archived`（缺省 all）；源码包 `GET …/source-package`（binary）；用量 `GET …/usage`（`total/byModel/byRole`，五档 token）。
-- **枚举口径（#20 triage 落定）**：swagger 实测枚举均为 **string enum**（`REQUIREMENT|BUG` 等），与对接票声明的「Integer code（BaseEnum）」不符——已发 aiplatform-server#34 要求后端统一为 Integer code + `*Name`。前端纪律：**展示一律走 `*Name` 字段、提交枚举一律缺省不传**，使 #34 落地后仅需重跑 `gen:api` 即适配，不改消费逻辑。
+- **周边面数据源（#20 对接，后端 #24 已收口）**：想法池 `GET/POST …/demand-pool`；归档 `POST …/archive`（详情/列表随附 `status`/`statusName`/`archived`）；列表过滤 `GET /api/projects?status=1|2|3`（1=开发中 2=存在待办 3=已归档；缺省 all）；源码包 `GET …/source-package`（binary）；用量 `GET …/usage`（`total/byModel/byRole`，五档 token）。
+- **枚举口径（#20 triage 落定；#34 已收口）**：枚举 JSON 双向统一 **Integer code** + 随附 `*Name` 展示名字段（aiplatform-server#34 修正 swagger 失真，`gen:api` 已刷新）。前端纪律：**展示一律走 `*Name` 字段、提交枚举一律缺省不传**——枚举值本身不进消费逻辑，后端再调 code 表不影响前端。
 
 ## 7. 到功能点再定（不在本 spec 锁死）
 

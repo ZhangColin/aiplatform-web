@@ -68,6 +68,365 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workspaces/{workspaceId}/agent/waits/{waitId}/settle": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 答复等待点
+         * @description 三型：`{"type":"answer","answers":[["Vue3"]]}`（问答）/ `{"type":"permission",
+         *     "approve":false}`（权限）/ `{"type":"deferred","note":"转任务"}`（转任务关闭）。
+         *     校验：非 PENDING 或会话不可续跑 → 409；等待点不存在 → 404；引擎不可达 → 502
+         *     （保持 PENDING 可重试）。同 run 权限拒绝累计达上限（默认 3，可配）触发平台
+         *     终止运行。
+         */
+        post: operations["settle"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workspaces/{workspaceId}/agent/tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 下发任务
+         * @description runId 平台生成并随响应返回（该运行全部 agent 流事件携带）。异步：立即返回，
+         *     过程事件经 `GET /api/agent-events` 透传。systemPrompt/modelId 是入参（适配层
+         *     零角色概念）；sessionId 非空 = 复用既有会话续跑；engine 缺省 opencode
+         *     （可选值见 `GET /api/agent-engines`）。
+         */
+        post: operations["dispatch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workspaces/{workspaceId}/agent/sessions/{sessionId}/questions/{requestId}/reply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 回答问题
+         * @description answers 按问题顺序，每项 = 该问题选中的标签列表（custom 输入也作为标签）；agent 收到答复继续跑。
+         */
+        post: operations["replyQuestions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workspaces/{workspaceId}/agent/sessions/{sessionId}/permissions/{permissionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 权限审批
+         * @description approve=true 批准（once）/ false 拒绝（reject）。无权限通道的引擎（dsh）为 no-op。
+         */
+        post: operations["replyPermission"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tasks/{taskId}/submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 提交任务（执行中 → 已提交）
+         * @description 仅指派本人。载荷两种形状二选一（A4 §3）：首轮 {report, bugs:[{title, description, reproSteps, severity}]}（空清单允许——测试全过）；复测 {report, results:[{bugId, pass, note}]}（bugId 须为本项目 Bug，404 TASK_005）。形状不合法 400 TASK_006。载荷暂存 submitted_payload，Bug 确认时才入库（驳回路径天然干净）。SSE：task-updated(status=SUBMITTED)
+         */
+        post: operations["submit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tasks/{taskId}/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 开始任务（已发布 → 执行中）
+         * @description 仅指派本人（403 TASK_004）；已开始/终态 409 TASK_002。SSE：task-updated(status=IN_PROGRESS)
+         */
+        post: operations["start"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tasks/{taskId}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 驳回任务（已提交 → 执行中退回，dev）
+         * @description reason 必填（400 TASK_003）；任务回到执行中、驳回理由/时间落库（OPC TASK_REJECTED 待办亮起）。SSE：task-updated(status=IN_PROGRESS)
+         */
+        post: operations["reject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tasks/{taskId}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 确认任务（已提交 → 已确认，dev）
+         * @description 一事务内：首轮 → Bug 清单批量落库（OPEN，空清单即无入库、G3 直接就绪）；复测 → 逐条翻态（pass=true → VERIFIED 唯一关闭态 / false → 退回 OPEN，修复再派发随 #27）；并发 TaskCompleted 应用事件（AFTER_COMMIT——转任务回填续跑的锚，#27 消费）。幂等以状态机守门：重复确认 409 TASK_002。SSE：task-updated(status=CONFIRMED)
+         */
+        post: operations["confirm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tasks/{taskId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 取消任务（已发布/执行中 → 已取消，dev）
+         * @description 已提交不能取消只能驳回（409 TASK_002）；终态不可再动。SSE：task-updated(status=CANCELLED)
+         */
+        post: operations["cancel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 项目列表（状态过滤）
+         * @description 创建时间倒序。status 过滤（Integer code）：1=ACTIVE（开发中）/ 2=PENDING（存在 dev 待办：门就绪或等待点待处理）/ 3=ARCHIVED（已归档）；缺省 all。不合法取值 400 PRJ_014
+         */
+        get: operations["list"];
+        put?: never;
+        /**
+         * 建项目（对话建项目：建即自动跑 BA 需求梳理）
+         * @description 选引擎（缺省 opencode）→ dev 工作区 + 专属 pg/redis 就绪 → 第 1 期（BA 段 OPEN）。响应携带自动 BA 运行 runId（挂 /api/agent-events?runId= 的锚）。SSE：workspace-created → stage-changed(BA) → agent 流事件
+         */
+        post: operations["create_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/agent/waits/{waitId}/settle": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 答复等待点（问答答复 / 权限批准或拒绝 / 转任务关闭）
+         * @description type=answer（answers=选项 label 二维）/ permission（approve）/ deferred（转任务，任务动作归修复编排链后续版本）。agent 收到答复续跑；权限拒绝累计达上限由平台终止（不形成审批循环）；成功后 SSE wait-settled（outcome=answered/approved/denied/deferred）
+         */
+        post: operations["settle_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/agent/task": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 下任务（手动 DEV/ARCH 或任意角色卡）
+         * @description 角色缺省取当前阶段默认角色（无默认角色的阶段需显式指定，409 PRJ_004）。runId 随响应返回，SSE 帧序：role-assigned → task-start → session-created → 过程流 → task-finish。run 被接受即计入当前阶段任务计数（门禁输入）
+         */
+        post: operations["dispatchTask"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{id}/tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 项目任务列表（全量，新→旧）
+         * @description 含状态/驳回理由/提交载荷（确认与驳回的裁决输入）；status：1=已发布 2=执行中 3=已提交 4=已确认 5=已取消
+         */
+        get: operations["list_1"];
+        put?: never;
+        /**
+         * 建测试任务（指派 OPC 账号）
+         * @description type 固定 TEST（v1 单值）；assignee 必填（指派与领取分离，v1 只指派——账号清单 GET /api/accounts）。期在开发段时本动作是开发→测试的唯一触发（advance + stage-changed；复测/期后不动）。指派账号不存在 404 TASK_008。SSE：task-updated(status=PUBLISHED)。转任务来源（waitId）是程序化入参，REST 面不收（#27 回填）
+         */
+        post: operations["create_2"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{id}/stage/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 门驳回（一律停留当前阶段）
+         * @description reason 必填（驳回反馈是前端展示与纪要来源）。驳回不迁移阶段——验收驳回停留验收段，开发平台照常下修复任务，用户再验收（A3 §3）；留痕落 prj_confirmations（decision=驳回）。SSE：stage-changed(rejected=true, reason)
+         */
+        post: operations["reject_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{id}/stage/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 门通过（推进；验收门通过即收口）
+         * @description 无体——拍板即全部事实（approve 也留痕 prj_confirmations，含 accountId）。门禁 = 引擎计数（每门 taskCount≥1，验收门=0）∧ 业务谓词（开发完成确认 = 无未关闭 Bug），不足 409 PRJ_007/PRJ_008；无门段 409 PRJ_009；无 OPEN 期 409 PRJ_010。需求确认（G1）通过自动跑 Demo；验收（G4）通过即收口：期 CLOSED、项目已交付。SSE：stage-changed(approved=true)
+         */
+        post: operations["approve"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{id}/demand-pool": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 需求池清单（新→旧）
+         * @description 项目的收件清单时间线，记录时间倒序
+         */
+        get: operations["demandEntries"];
+        put?: never;
+        /**
+         * 需求池入池（随时可记）
+         * @description 项目级收件清单（A3 §4）：验收前后、期开期关都能记；kind 可空（收件时不强分类），source 缺省用户；入池是显式动作（驳回反馈不自动入池）。开新期时作为需求梳理输入
+         */
+        post: operations["addDemandEntry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{id}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 归档（单向终点）
+         * @description 落 archived_at（A3 §4）：区别于开发中/已交付的派生投影——归档是真实动作，重复归档 409 PRJ_013。归档不迁移期、不清工作区（工具项目级常开）
+         */
+        post: operations["archive"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/login": {
         parameters: {
             query?: never;
@@ -138,6 +497,292 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workspaces/{workspaceId}/agent/waits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 工作区待处理等待点
+         * @description 跨会话聚合（新者在前），只有 PENDING。kind=QUESTION/PERMISSION 两类统一
+         *     承载；body 为引擎载荷原样（底座不解释），summary 为适配器提取的中性短文本。
+         */
+        get: operations["pendingWaits"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workspaces/{workspaceId}/agent/waits/{waitId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 等待点单查
+         * @description waitId 全局寻址（含终态行——转任务/回填的引用读面）；不存在 404。
+         */
+        get: operations["wait"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workspaces/{workspaceId}/agent/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 工作区会话列表
+         * @description 按 workspaceId 寻址、跨重启存活（服务重启后照常可查，续跑缝的寻址面）。
+         */
+        get: operations["sessions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workspaces/{workspaceId}/agent/sessions/{sessionId}/questions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 会话内待答问题
+         * @description 引擎载荷原样（底座不解释：question/header/options/...）。无问答能力的引擎
+         *     （dsh）恒空——能力矩阵见 `GET /api/agent-engines`。
+         */
+        get: operations["questions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workspaces/{workspaceId}/agent/engines/{engine}/health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 引擎健康
+         * @description opencode = 容器内 serve 可达（不拉起，只探活）；dsh = CLI 可用。
+         */
+        get: operations["health"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/todos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 待办列表
+         * @description view=dev|opc（缺省 dev）的计算式投影：AGENT_WAIT（refId=waitId）/ GATE_PENDING（refId=projectId），任务型随 A4；不分页，新者在前。
+         */
+        get: operations["todos"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 指派给我的任务（opc 跨项目，新→旧）
+         * @description assignee=me 资源归属过滤（A4 §7）；卡片带最小项目上下文（project.name + project.previewUrl——OPC 测试要看预览）与驳回理由
+         */
+        get: operations["myTasks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tasks/{taskId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 任务详情（opc/dev 共用）
+         * @description opc 校验 assignee=me（项目 owner 视为 dev 侧放行，403 TASK_004）；带项目 Bug 清单（复测表单 bugId 源 / dev 确认复审对照）与提交载荷对象形态（首轮 {report, bugs[]} / 复测 {report, results[]}）
+         */
+        get: operations["detail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/agent/waits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 项目的待处理等待点
+         * @description 跨会话聚合 PENDING（新→旧）：问答（kind=QUESTION）与权限（kind=PERMISSION）；body 为引擎载荷原样（问题选项等）
+         */
+        get: operations["pendingWaits_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 项目详情（期位置 + 主链定义数据 + 门就绪 + 派生状态）
+         * @description 前端渲染进度条与点亮按钮的全部数据面（A3 §5）：stages = 阶段序列（主链定义数据，过程演化 UI 少改）；gate = {actor, ready}（计数门禁 ∧业务谓词，无门段/已收口为 null）；status = 派生项目状态（Integer code：1=开发中 2=已交付 3=已归档，有无 OPEN 期的投影，归档优先）
+         */
+        get: operations["get_1"];
+        put?: never;
+        post?: never;
+        /**
+         * 删除项目（真删级联）
+         * @description 容器/网络/卷级联清理 + wsp_*\/prj_* 库记录删除；SSE workspace-destroyed
+         */
+        delete: operations["delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{id}/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 项目用量（基础版：总量 + 分模型 + 分角色）
+         * @description 经计量查询端口按 subject=projectId 聚合（A1 §2.5），度量单位 token；金额（平台成本）与按期聚合随 A6 扩展（票 #29）
+         */
+        get: operations["usage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{id}/source-package": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 源码包下载（常开）
+         * @description 交付物 = 源码包 + 仓内文档（A3 §2.2）：打包项目 dev 工作区为 tar.gz（排除 .env 机密与 node_modules）。响应为二进制文件流（application/gzip，本端点不走 ApiResponse JSON 信封）
+         */
+        get: operations["sourcePackage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{id}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 预览（工作区端口暴露）
+         * @description 把工作区容器端口发布到主机返回可访问 URL（localhost）；端口真实暴露后SSE preview-ready。Demo 段产物可访问即预期效果（未起服务时连接拒绝属真实状态）
+         */
+        get: operations["preview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{id}/bugs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 项目 Bug 清单（新→旧）
+         * @description status：1=OPEN 待修复 2=FIXED 已修复 3=VERIFIED 复测通过（唯一关闭态；G3 谓词 open = status ≠ 3）。fix_run_id/fix_note 随 #27 修复链写入，closed_reason 随 #27 手工关闭
+         */
+        get: operations["list_2"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/me": {
         parameters: {
             query?: never;
@@ -194,13 +839,94 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/agent-events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 订阅 agent 流事件流（SSE）
+         * @description 一次智能体运行的增量过程流（通道二，任务进度页组件级消费——看某个运行才挂）。
+         *     Phase A 不补发，断线重连后前端对齐以 REST 重查兜底。
+         *
+         *     信封：SSE name 恒为 `event`；id = `{runId}:{seq}`；data = `{"type","payload","ts"}`
+         *     （payload 恒为对象、必带 runId、内禁 type 键名）。心跳：每 15s 发注释行 `:ping`。
+         *     订阅：`?projectId=` / `?runId=` / `?workspaceId=` 过滤（与 payload 关联字段同名，
+         *     可叠用 AND；缺省全量）；底座任务端点（POST /api/workspaces/{id}/agent/tasks）
+         *     直发的事件带 workspaceId，projectId 自片5 业务编排桥接注入。
+         *
+         *     名册（type → 说明，payload 除关联字段外）：
+         *
+         *     | type | 类别 | payload 字段 |
+         *     |---|---|---|
+         *     | task-start | 平台 | runId, prompt, model, engine |
+         *     | session-created | 平台 | runId, sessionId, engine |
+         *     | error | 平台 | runId, message |
+         *     | task-finish | 平台 | runId, sessionId, engine, finish |
+         *     | text / reasoning / patch / tool / step-start / step-finish | 引擎透传 | … + `data`（引擎 part 原样） |
+         *
+         *     名册正本与字段细则：docs/spec/SSE事件清单.md（新增顶层 type 先进清单再上线）。
+         */
+        get: operations["subscribe_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/agent-engines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 引擎能力矩阵
+         * @description 显式注册表全量（换引擎 = 实现端口 + 注册表登记，前端自动出现新选项）：
+         *     name/label/questionSupported/permissionSupported/note。任务下发 engine 参数
+         *     取 name；缺省 opencode。
+         */
+        get: operations["matrix"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 账号清单（指派下拉）
+         * @description 全量账号（建档顺序、不分页）：建测试任务的 assignee 下拉源。accountId 为 TSID 十进制字符串
+         */
+        get: operations["accounts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         CreateWorkspaceCommand: {
-            /** @enum {string} */
-            kind?: "DEV" | "TEST" | "PROD";
+            /** @description 1=开发, 2=测试, 3=生产 */
+            kind?: number;
         };
         ApiResponseWorkspaceResponse: {
             /** Format: int32 */
@@ -216,8 +942,8 @@ export interface components {
             errorCode?: string;
         };
         MiddlewareResourceResponse: {
-            /** @enum {string} */
-            kind?: "POSTGRESQL" | "REDIS";
+            /** @description 1=PostgreSQL, 2=Redis */
+            kind?: number;
             kindName?: string;
             containerName?: string;
             /** Format: int32 */
@@ -226,8 +952,8 @@ export interface components {
         };
         WorkspaceResponse: {
             workspaceId?: string;
-            /** @enum {string} */
-            kind?: "DEV" | "TEST" | "PROD";
+            /** @description 1=开发, 2=测试, 3=生产 */
+            kind?: number;
             kindName?: string;
             containerName?: string;
             networkName?: string;
@@ -256,6 +982,511 @@ export interface components {
             /** Format: int32 */
             exitCode?: number;
         };
+        WaitSettleCommand: {
+            type: string;
+            answers?: string[][];
+            approve?: boolean;
+            note?: string;
+        };
+        ApiResponseVoid: {
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: Record<string, never>;
+            requestId?: string;
+            errors?: components["schemas"]["FieldError"][];
+        };
+        AgentTaskDispatchCommand: {
+            prompt: string;
+            systemPrompt?: string;
+            modelId?: string;
+            engine?: string;
+            sessionId?: string;
+        };
+        AgentTaskResponse: {
+            runId?: string;
+            sessionId?: string;
+            engine?: string;
+            accepted?: boolean;
+        };
+        ApiResponseAgentTaskResponse: {
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["AgentTaskResponse"];
+            requestId?: string;
+            errors?: components["schemas"]["FieldError"][];
+        };
+        AgentQuestionReplyCommand: {
+            answers: string[][];
+        };
+        AgentPermissionCommand: {
+            approve: boolean;
+        };
+        BugPayload: {
+            title: string;
+            description?: string;
+            reproSteps?: string;
+            /** @description 1=致命, 2=严重, 3=一般, 4=轻微 */
+            severity: number;
+        };
+        RetestResultPayload: {
+            /** Format: int64 */
+            bugId: number;
+            pass?: boolean;
+            note?: string;
+        };
+        SubmitTaskCommand: {
+            report: string;
+            bugs?: components["schemas"]["BugPayload"][];
+            results?: components["schemas"]["RetestResultPayload"][];
+        };
+        ApiResponseTaskResponse: {
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["TaskResponse"];
+            requestId?: string;
+            errors?: components["schemas"]["FieldError"][];
+        };
+        TaskResponse: {
+            taskId?: string;
+            projectId?: string;
+            /** @description 1=测试任务 */
+            type?: number;
+            typeName?: string;
+            title?: string;
+            content?: string;
+            /** Format: int64 */
+            assigneeAccountId?: number;
+            assigneeName?: string;
+            /** @description 1=已发布, 2=执行中, 3=已提交, 4=已确认, 5=已取消 */
+            status?: number;
+            statusName?: string;
+            waitId?: string;
+            submittedPayload?: {
+                [key: string]: Record<string, never>;
+            };
+            rejectReason?: string;
+            /** Format: date-time */
+            rejectedAt?: string;
+            /** Format: date-time */
+            confirmedAt?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+        };
+        RejectTaskCommand: {
+            reason: string;
+        };
+        ApiResponseTaskDetailResponse: {
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["TaskDetailResponse"];
+            requestId?: string;
+            errors?: components["schemas"]["FieldError"][];
+        };
+        BugResponse: {
+            bugId?: string;
+            projectId?: string;
+            sourceTaskId?: string;
+            title?: string;
+            description?: string;
+            reproSteps?: string;
+            /** @description 1=致命, 2=严重, 3=一般, 4=轻微 */
+            severity?: number;
+            severityName?: string;
+            /** @description 1=待修复, 2=已修复, 3=复测通过 */
+            status?: number;
+            statusName?: string;
+            fixRunId?: string;
+            fixNote?: string;
+            closedReason?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+        };
+        ProjectBrief: {
+            name?: string;
+            previewUrl?: string;
+        };
+        TaskDetailResponse: {
+            task?: components["schemas"]["TaskResponse"];
+            project?: components["schemas"]["ProjectBrief"];
+            bugs?: components["schemas"]["BugResponse"][];
+        };
+        CreateProjectCommand: {
+            name: string;
+            /** @description 1=官网, 2=电商 */
+            type?: number;
+            engine?: string;
+            requirement?: string;
+        };
+        ApiResponseProjectCreatedResponse: {
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["ProjectCreatedResponse"];
+            requestId?: string;
+            errors?: components["schemas"]["FieldError"][];
+        };
+        GateView: {
+            actor?: string;
+            ready?: boolean;
+        };
+        ProjectCreatedResponse: {
+            project?: components["schemas"]["ProjectDetailResponse"];
+            runId?: string;
+            accepted?: boolean;
+        };
+        ProjectDetailResponse: {
+            id?: string;
+            name?: string;
+            /** @description 1=官网, 2=电商 */
+            type?: number;
+            typeName?: string;
+            engine?: string;
+            workspaceId?: string;
+            stage?: string;
+            stageLabel?: string;
+            /** @description 1=开发中, 2=已交付, 3=已归档 */
+            status?: number;
+            statusName?: string;
+            /** Format: int32 */
+            stageTaskCount?: number;
+            archived?: boolean;
+            /** Format: date-time */
+            createdAt?: string;
+            stages?: components["schemas"]["StageView"][];
+            gate?: components["schemas"]["GateView"];
+        };
+        StageView: {
+            name?: string;
+            label?: string;
+            defaultRole?: string;
+            gateActor?: string;
+            terminal?: boolean;
+        };
+        ProjectWaitSettleCommand: {
+            type: string;
+            answers?: string[][];
+            approve?: boolean;
+            note?: string;
+        };
+        ProjectAgentTaskCommand: {
+            prompt: string;
+            /** @description 1=需求分析师, 2=开发工程师, 3=交付工程师, 4=架构师, 5=测试工程师, 6=原型开发工程师 */
+            role?: number;
+        };
+        ApiResponseProjectAgentTaskResponse: {
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["ProjectAgentTaskResponse"];
+            requestId?: string;
+            errors?: components["schemas"]["FieldError"][];
+        };
+        ProjectAgentTaskResponse: {
+            runId?: string;
+            sessionId?: string;
+            engine?: string;
+            /** @description 1=需求分析师, 2=开发工程师, 3=交付工程师, 4=架构师, 5=测试工程师, 6=原型开发工程师 */
+            role?: number;
+            roleName?: string;
+            stage?: string;
+            accepted?: boolean;
+        };
+        CreateTaskCommand: {
+            title: string;
+            content: string;
+            /** Format: int64 */
+            assigneeAccountId: number;
+        };
+        StageRejectCommand: {
+            reason: string;
+        };
+        ApiResponseProjectDetailResponse: {
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["ProjectDetailResponse"];
+            requestId?: string;
+            errors?: components["schemas"]["FieldError"][];
+        };
+        AddDemandEntryCommand: {
+            content: string;
+            /** @description 1=需求, 2=缺陷 */
+            kind?: number;
+            /** @description 1=用户, 2=测试, 3=验收 */
+            source?: number;
+        };
+        ApiResponseDemandPoolEntryResponse: {
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["DemandPoolEntryResponse"];
+            requestId?: string;
+            errors?: components["schemas"]["FieldError"][];
+        };
+        DemandPoolEntryResponse: {
+            id?: string;
+            content?: string;
+            /** @description 1=需求, 2=缺陷 */
+            kind?: number;
+            kindName?: string;
+            /** @description 1=用户, 2=测试, 3=验收 */
+            source?: number;
+            sourceName?: string;
+            /** Format: int64 */
+            createdBy?: number;
+            /** Format: date-time */
+            createdAt?: string;
+        };
+        ApiResponseListWaitPointResponse: {
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["WaitPointResponse"][];
+            requestId?: string;
+            errors?: components["schemas"]["FieldError"][];
+        };
+        WaitPointResponse: {
+            waitId?: string;
+            workspaceId?: string;
+            sessionId?: string;
+            runId?: string;
+            engineRef?: string;
+            /** @description 1=问答, 2=权限 */
+            kind?: number;
+            kindName?: string;
+            /** @description 1=待处理, 2=已答复, 3=已失效, 4=已清理 */
+            status?: number;
+            statusName?: string;
+            summary?: string;
+            body?: {
+                [key: string]: Record<string, never>;
+            };
+            /** @description 1=已回答, 2=已批准, 3=已拒绝, 4=已转任务 */
+            settleOutcome?: number;
+            settleOutcomeName?: string;
+            /** Format: date-time */
+            raisedAt?: string;
+            /** Format: date-time */
+            settledAt?: string;
+        };
+        ApiResponseWaitPointResponse: {
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["WaitPointResponse"];
+            requestId?: string;
+            errors?: components["schemas"]["FieldError"][];
+        };
+        AgentSessionResponse: {
+            sessionId?: string;
+            workspaceId?: string;
+            engine?: string;
+            lastRunId?: string;
+            /** Format: date-time */
+            createdAt?: string;
+        };
+        ApiResponseListAgentSessionResponse: {
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["AgentSessionResponse"][];
+            requestId?: string;
+            errors?: components["schemas"]["FieldError"][];
+        };
+        ApiResponseListMapStringObject: {
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: {
+                [key: string]: Record<string, never>;
+            }[];
+            requestId?: string;
+            errors?: components["schemas"]["FieldError"][];
+        };
+        ApiResponseBoolean: {
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: boolean;
+            requestId?: string;
+            errors?: components["schemas"]["FieldError"][];
+        };
+        ApiResponseListTodoItemResponse: {
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["TodoItemResponse"][];
+            requestId?: string;
+            errors?: components["schemas"]["FieldError"][];
+        };
+        TodoItemResponse: {
+            type?: string;
+            projectId?: string;
+            refId?: string;
+            title?: string;
+            /** Format: date-time */
+            createdAt?: string;
+        };
+        ApiResponseListTaskCardResponse: {
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["TaskCardResponse"][];
+            requestId?: string;
+            errors?: components["schemas"]["FieldError"][];
+        };
+        TaskCardResponse: {
+            taskId?: string;
+            projectId?: string;
+            project?: components["schemas"]["ProjectBrief"];
+            title?: string;
+            content?: string;
+            /** @description 1=已发布, 2=执行中, 3=已提交, 4=已确认, 5=已取消 */
+            status?: number;
+            statusName?: string;
+            rejectReason?: string;
+            /** Format: date-time */
+            rejectedAt?: string;
+            /** Format: date-time */
+            createdAt?: string;
+        };
+        ApiResponseListProjectResponse: {
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["ProjectResponse"][];
+            requestId?: string;
+            errors?: components["schemas"]["FieldError"][];
+        };
+        ProjectResponse: {
+            id?: string;
+            name?: string;
+            /** @description 1=官网, 2=电商 */
+            type?: number;
+            typeName?: string;
+            engine?: string;
+            workspaceId?: string;
+            stage?: string;
+            stageLabel?: string;
+            /** @description 1=开发中, 2=已交付, 3=已归档 */
+            status?: number;
+            statusName?: string;
+            /** Format: int32 */
+            stageTaskCount?: number;
+            archived?: boolean;
+            /** Format: date-time */
+            createdAt?: string;
+        };
+        ApiResponseListProjectWaitResponse: {
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["ProjectWaitResponse"][];
+            requestId?: string;
+            errors?: components["schemas"]["FieldError"][];
+        };
+        ProjectWaitResponse: {
+            waitId?: string;
+            /** @description 1=问答, 2=权限 */
+            kind?: number;
+            kindName?: string;
+            /** @description 1=待处理, 2=已答复, 3=已失效, 4=已清理 */
+            status?: number;
+            statusName?: string;
+            summary?: string;
+            sessionId?: string;
+            runId?: string;
+            engineRef?: string;
+            body?: {
+                [key: string]: Record<string, never>;
+            };
+            /** @description 1=已回答, 2=已批准, 3=已拒绝, 4=已转任务 */
+            settleOutcome?: number;
+            settleOutcomeName?: string;
+            /** Format: date-time */
+            raisedAt?: string;
+            /** Format: date-time */
+            settledAt?: string;
+        };
+        ApiResponseProjectUsageResponse: {
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["ProjectUsageResponse"];
+            requestId?: string;
+            errors?: components["schemas"]["FieldError"][];
+        };
+        ModelUsage: {
+            provider?: string;
+            model?: string;
+            tokens?: components["schemas"]["TokenUsage"];
+        };
+        ProjectUsageResponse: {
+            projectId?: string;
+            total?: components["schemas"]["TokenUsage"];
+            byModel?: components["schemas"]["ModelUsage"][];
+            byRole?: components["schemas"]["RoleUsage"][];
+        };
+        RoleUsage: {
+            role?: string;
+            roleLabel?: string;
+            tokens?: components["schemas"]["TokenUsage"];
+        };
+        TokenUsage: {
+            /** Format: int64 */
+            input?: number;
+            /** Format: int64 */
+            output?: number;
+            /** Format: int64 */
+            cacheRead?: number;
+            /** Format: int64 */
+            cacheWrite?: number;
+            /** Format: int64 */
+            reasoning?: number;
+        };
+        ApiResponseListTaskResponse: {
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["TaskResponse"][];
+            requestId?: string;
+            errors?: components["schemas"]["FieldError"][];
+        };
+        ApiResponseProjectPreviewResponse: {
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["ProjectPreviewResponse"];
+            requestId?: string;
+            errors?: components["schemas"]["FieldError"][];
+        };
+        ProjectPreviewResponse: {
+            url?: string;
+        };
+        ApiResponseListDemandPoolEntryResponse: {
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["DemandPoolEntryResponse"][];
+            requestId?: string;
+            errors?: components["schemas"]["FieldError"][];
+        };
+        ApiResponseListBugResponse: {
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["BugResponse"][];
+            requestId?: string;
+            errors?: components["schemas"]["FieldError"][];
+        };
         ApiResponseMeResponse: {
             /** Format: int32 */
             code?: number;
@@ -281,11 +1512,30 @@ export interface components {
             /** Format: int64 */
             timeout?: number;
         };
-        ApiResponseVoid: {
+        ApiResponseListEngineInfo: {
             /** Format: int32 */
             code?: number;
             message?: string;
-            data?: Record<string, never>;
+            data?: components["schemas"]["EngineInfo"][];
+            requestId?: string;
+            errors?: components["schemas"]["FieldError"][];
+        };
+        EngineInfo: {
+            name?: string;
+            label?: string;
+            questionSupported?: boolean;
+            permissionSupported?: boolean;
+            note?: string;
+        };
+        AccountResponse: {
+            accountId?: string;
+            displayName?: string;
+        };
+        ApiResponseListAccountResponse: {
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["AccountResponse"][];
             requestId?: string;
             errors?: components["schemas"]["FieldError"][];
         };
@@ -365,6 +1615,507 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseExecResultResponse"];
+                };
+            };
+        };
+    };
+    settle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 工作区 id */
+                workspaceId: string;
+                /** @description 等待点稳定标识 */
+                waitId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WaitSettleCommand"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseVoid"];
+                };
+            };
+        };
+    };
+    dispatch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 工作区 id（TSID 字符串） */
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgentTaskDispatchCommand"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseAgentTaskResponse"];
+                };
+            };
+        };
+    };
+    replyQuestions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 工作区 id */
+                workspaceId: string;
+                /** @description 引擎会话 id */
+                sessionId: string;
+                /** @description 问题请求 id */
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgentQuestionReplyCommand"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseVoid"];
+                };
+            };
+        };
+    };
+    replyPermission: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 工作区 id */
+                workspaceId: string;
+                /** @description 引擎会话 id */
+                sessionId: string;
+                /** @description 权限请求 id */
+                permissionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgentPermissionCommand"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseVoid"];
+                };
+            };
+        };
+    };
+    submit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubmitTaskCommand"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseTaskResponse"];
+                };
+            };
+        };
+    };
+    start: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseTaskResponse"];
+                };
+            };
+        };
+    };
+    reject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RejectTaskCommand"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseTaskResponse"];
+                };
+            };
+        };
+    };
+    confirm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseTaskDetailResponse"];
+                };
+            };
+        };
+    };
+    cancel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseTaskResponse"];
+                };
+            };
+        };
+    };
+    list: {
+        parameters: {
+            query?: {
+                status?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseListProjectResponse"];
+                };
+            };
+        };
+    };
+    create_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateProjectCommand"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseProjectCreatedResponse"];
+                };
+            };
+        };
+    };
+    settle_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                waitId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectWaitSettleCommand"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseVoid"];
+                };
+            };
+        };
+    };
+    dispatchTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectAgentTaskCommand"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseProjectAgentTaskResponse"];
+                };
+            };
+        };
+    };
+    list_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseListTaskResponse"];
+                };
+            };
+        };
+    };
+    create_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateTaskCommand"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseTaskResponse"];
+                };
+            };
+        };
+    };
+    reject_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StageRejectCommand"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseProjectDetailResponse"];
+                };
+            };
+        };
+    };
+    approve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseProjectDetailResponse"];
+                };
+            };
+        };
+    };
+    demandEntries: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseListDemandPoolEntryResponse"];
+                };
+            };
+        };
+    };
+    addDemandEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddDemandEntryCommand"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseDemandPoolEntryResponse"];
+                };
+            };
+        };
+    };
+    archive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseProjectDetailResponse"];
                 };
             };
         };
@@ -459,6 +2210,345 @@ export interface operations {
             };
         };
     };
+    pendingWaits: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 工作区 id（TSID 字符串） */
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseListWaitPointResponse"];
+                };
+            };
+        };
+    };
+    wait: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 工作区 id */
+                workspaceId: string;
+                /** @description 等待点稳定标识 */
+                waitId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseWaitPointResponse"];
+                };
+            };
+        };
+    };
+    sessions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 工作区 id */
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseListAgentSessionResponse"];
+                };
+            };
+        };
+    };
+    questions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 工作区 id */
+                workspaceId: string;
+                /** @description 引擎会话 id */
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseListMapStringObject"];
+                };
+            };
+        };
+    };
+    health: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 工作区 id */
+                workspaceId: string;
+                /** @description 引擎名（opencode / dsh） */
+                engine: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseBoolean"];
+                };
+            };
+        };
+    };
+    todos: {
+        parameters: {
+            query?: {
+                view?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseListTodoItemResponse"];
+                };
+            };
+        };
+    };
+    myTasks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseListTaskCardResponse"];
+                };
+            };
+        };
+    };
+    detail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseTaskDetailResponse"];
+                };
+            };
+        };
+    };
+    pendingWaits_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseListProjectWaitResponse"];
+                };
+            };
+        };
+    };
+    get_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseProjectDetailResponse"];
+                };
+            };
+        };
+    };
+    delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseVoid"];
+                };
+            };
+        };
+    };
+    usage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseProjectUsageResponse"];
+                };
+            };
+        };
+    };
+    sourcePackage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
+    preview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseProjectPreviewResponse"];
+                };
+            };
+        };
+    };
+    list_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseListBugResponse"];
+                };
+            };
+        };
+    };
     me: {
         parameters: {
             query?: never;
@@ -498,6 +2588,73 @@ export interface operations {
                 };
                 content: {
                     "text/event-stream": components["schemas"]["SseEmitter"];
+                };
+            };
+        };
+    };
+    subscribe_1: {
+        parameters: {
+            query?: {
+                /** @description 按项目过滤（片5 业务桥接注入的字段；缺省不过滤） */
+                projectId?: string;
+                /** @description 按运行过滤（任务进度页「看某个运行才挂」的常规姿势） */
+                runId?: string;
+                /** @description 按工作区过滤（片2a 底座任务端点直发事件的关联字段） */
+                workspaceId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": components["schemas"]["SseEmitter"];
+                };
+            };
+        };
+    };
+    matrix: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseListEngineInfo"];
+                };
+            };
+        };
+    };
+    accounts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseListAccountResponse"];
                 };
             };
         };
