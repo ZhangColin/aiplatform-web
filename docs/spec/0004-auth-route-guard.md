@@ -46,9 +46,9 @@ ADR 0002 已定「401 跳 BFF 登录」，本 spec 定细则——**一个出口
 
 **落码归属**：薄 client（#15 `client.ts`）的 401 分支——#15 未落码则随其直接带上 returnTo；已落码则执行票 #17 改之。
 
-## 4. 路由守卫（middleware）
+## 4. 路由守卫（proxy，Next 16 前称 middleware）
 
-- `src/middleware.ts`：非白名单路径无 `aiplatform_session` cookie → 302 `/auth/login?returnTo=<enc>`；有 cookie → 放行。
+- `src/proxy.ts`：非白名单路径无 `aiplatform_session` cookie → 302 `/auth/login?returnTo=<enc>`；有 cookie → 放行。
 - **只验存在性，不验真**：不透明 sessionId 前端无法验证；cookie 在而后端会话已死 → 页面渲染 → 首个 `/api` 401 → §3 出口兜底（接受一次空壳闪现，换零延迟零额外请求）。
 - **白名单**（matcher 排除）：`/auth/*`（代理路径，拦了死循环）、`/api/*`、`_next/*` 与静态资源、`favicon.ico`、`/prototype/*`（UX 原型，prod 本就渲染 null）。
 - **三门户无差别**：v1 守卫只验登录态，不区分门户/角色；将来角色过滤走场景菜单配置（spec 0003 §1），不动守卫。
