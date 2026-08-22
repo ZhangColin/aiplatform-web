@@ -2,10 +2,10 @@
 
 import { useParams } from "next/navigation";
 
-import { ProjectWorkbenchView } from "@/components/user-portal/workbench-view";
+import { WorkbenchView } from "@/components/workbench/workbench-view";
 
-/** 项目详情 = 用户工作台（spec 0002 §3.3）；#20 落地右栏与文档页，壳随 #21 扩全。 */
+/** 项目详情 = 需求端工作台（spec 0002 §3.3，顾问单对话模式）；三栏壳随 #37 落地。 */
 export default function ProjectWorkbenchPage() {
   const { id } = useParams<{ id: string }>();
-  return <ProjectWorkbenchView projectId={id} />;
+  return <WorkbenchView projectId={id} variant="advisor" />;
 }

@@ -32,7 +32,7 @@ function useDevPortalGroups() {
     label: p.name || "未命名项目",
     icon: <FolderKanban />,
     badge: p.stageLabel || undefined,
-    href: `/projects/${p.id}`,
+    href: `/dev/projects/${p.id}`,
   }));
 
   const platformItems: PortalNavItem[] = [

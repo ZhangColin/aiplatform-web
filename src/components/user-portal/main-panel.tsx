@@ -1,11 +1,9 @@
 "use client";
 
-import { PanelRightClose, PanelRightOpen } from "lucide-react";
-
 import { BugPanel } from "@/components/dev-portal/bug-panel";
 import { LivePanel } from "@/components/dev-portal/live-panel";
 import { TaskPanel } from "@/components/dev-portal/task-panel";
-import { Button } from "@/components/ui/button";
+import { RightPanelToggle } from "@/components/workbench/workbench-shell";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 import { DocPanel } from "./doc-panel";
@@ -35,19 +33,12 @@ export function WorkbenchMainPanel({
           <TabsTrigger value="live">直播</TabsTrigger>
         </TabsList>
         <div className="ml-auto flex items-center">
-          <Button
-            size="xs"
-            variant="ghost"
-            aria-label={rightOpen ? "收起项目面板" : "展开项目面板"}
+          <RightPanelToggle
+            open={rightOpen}
             onClick={onToggleRight}
-            className="hidden md:inline-flex"
-          >
-            {rightOpen ? (
-              <PanelRightClose className="size-3.5" />
-            ) : (
-              <PanelRightOpen className="size-3.5" />
-            )}
-          </Button>
+            label="项目面板"
+            className="hidden lg:inline-flex"
+          />
         </div>
       </div>
       <TabsContent value="docs" className="min-h-0 flex-1">
