@@ -9,12 +9,15 @@ import { useProjectNoticesStore } from "@/lib/store/project-notices";
 import { cn } from "@/lib/utils";
 
 /**
- * 预览面板（共享层资产，spec 0001 §5 / spec 0002 §6）：`GET …/preview` 200 且带
- * url 才点亮；此前渲染未就绪占位（点亮信号链 = SSE preview-ready → 桥失效 → 重拉）。
- * iframe sandbox 三允许、**不给 allow-same-origin**；「有更新 · 点击刷新」= 重挂
- * iframe 手动刷新不自动。信号源 = project-notices store 的 previewUpdate 位（桥
- * 置位）；iframe 每次 onLoad（首次点亮 / 换址 / 手动刷新）都消费掉信号——「有
- * 更新」只对已加载过的同一 url 成立，首亮不误报。独立浏览器页走 window.open。
+ * 预览面板（共享层资产，spec 0001 §5 / spec 0002 §6）：
+ * - `PreviewPanel` = 项目详情场景：`GET …/preview` 200 且带 url 才点亮（点亮信号链 =
+ *   SSE preview-ready → 桥失效 → 重拉）。
+ * - `PreviewChrome` = url 已知的消费侧（OPC 任务详情 ProjectBrief.previewUrl，#22）。
+ * 两者共用同一套浏览器铬：iframe sandbox 三允许、**不给 allow-same-origin**；「有
+ * 更新 · 点击刷新」= 重挂 iframe 手动刷新不自动。信号源 = project-notices store
+ * 的 previewUpdate 位（桥置位）；iframe 每次 onLoad（首次点亮 / 换址 / 手动刷新）
+ * 都消费掉信号——「有更新」只对已加载过的同一 url 成立，首亮不误报。独立浏览器
+ * 页走 window.open。
  */
 
 /** spec 口径：允许脚本 / 表单 / 弹窗，不给同源（隔离 agent 产物）。 */
@@ -30,7 +33,29 @@ export function PreviewPanel({
   className?: string;
 }) {
   const preview = useProjectPreview(projectId);
-  const url = preview.data ?? null;
+  return (
+    <PreviewChrome
+      projectId={projectId}
+      url={preview.data ?? null}
+      title={title}
+      className={className}
+    />
+  );
+}
+
+export function PreviewChrome({
+  projectId,
+  url,
+  title = "预览",
+  className,
+}: {
+  /** 「有更新」信号按项目键控（SSE preview-ready 的 projectId）。 */
+  projectId: string;
+  /** null = 预览未就绪占位。 */
+  url: string | null;
+  title?: string;
+  className?: string;
+}) {
   const rawUpdate = useProjectNoticesStore((s) => s.notices[projectId]?.previewUpdate === true);
   const ackPreviewUpdate = useProjectNoticesStore((s) => s.ackPreviewUpdate);
   // 手动刷新 = 重挂 iframe：mountSeq 递增，不自动

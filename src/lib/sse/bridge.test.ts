@@ -85,6 +85,24 @@ describe("bridge · 通知 → invalidate", () => {
     });
   });
 
+  it("preview-ready → tasks 域连带失效（OPC 卡片/详情的 previewUrl 点亮链，#22）", async () => {
+    const tasks = observeActiveQuery(queryClient, queryKeys.tasks.all);
+    const projects = observeActiveQuery(queryClient, queryKeys.projects.all);
+    teardowns.push(tasks.unsubscribe, projects.unsubscribe);
+    await tasks.waitForSettled();
+    await projects.waitForSettled();
+
+    dispatchNotificationEvent(
+      queryClient,
+      notificationEvent("preview-ready", { projectId: "p1", url: "http://p1.localhost:4040" }),
+    );
+
+    await vi.waitFor(() => {
+      expect(tasks.fetchCount()).toBe(2);
+      expect(projects.fetchCount()).toBe(2);
+    });
+  });
+
   it("stage-changed / task-updated → todos 域一并失效（待办为计算式投影，重拉而非增量）", async () => {
     const todos = observeActiveQuery(queryClient, queryKeys.todos.all);
     teardowns.push(todos.unsubscribe);

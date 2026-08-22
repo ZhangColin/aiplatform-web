@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 
+import { badgeToneClass } from "@/components/badges";
 import { PortalContent } from "@/components/layout/portal-sidebar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -82,7 +83,7 @@ function TodoRow({ todo }: { todo: TodoItem }) {
 
   const body = (
     <Card className="flex-row items-center gap-3 py-4 pr-4 pl-5">
-      <Badge variant="secondary" className={cn(TODO_BADGE_TONE[meta.tone])}>
+      <Badge variant="secondary" className={cn(badgeToneClass(meta.tone))}>
         {meta.label}
       </Badge>
       <span className="min-w-0 flex-1 truncate text-sm">{todo.title}</span>
@@ -102,10 +103,3 @@ function TodoRow({ todo }: { todo: TodoItem }) {
     </li>
   );
 }
-
-/** 徽章配色：amber=智能体侧等待、primary=主链门（同 sidebar badgeTone 口径）。 */
-const TODO_BADGE_TONE = {
-  amber: "border-transparent bg-amber-500 text-amber-950",
-  primary: "border-transparent bg-primary/15 text-primary",
-  default: "",
-} as const;

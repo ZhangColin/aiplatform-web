@@ -33,24 +33,41 @@ describe("normalizeTodo", () => {
 });
 
 describe("todoTypeMeta", () => {
-  it("dev 两型有中文徽章文案", () => {
+  it("dev 四型有中文徽章文案（A4 落定：任务待确认 / 可发复测）", () => {
     expect(todoTypeMeta("AGENT_WAIT").label).toBe("等答复");
     expect(todoTypeMeta("GATE_PENDING").label).toBe("待拍板");
+    expect(todoTypeMeta("TASK_SUBMITTED").label).toBe("待确认");
+    expect(todoTypeMeta("RETEST_READY").label).toBe("可复测");
   });
 
-  it("未知型（任务型随 A4）：回退 type 原文 + 中性 tone，不炸不丢", () => {
-    expect(todoTypeMeta("TASK_NEW")).toEqual({ label: "TASK_NEW", tone: "default" });
+  it("opc 两型有中文徽章文案（新任务 / 被驳回 destructive）", () => {
+    expect(todoTypeMeta("NEW_TASK")).toEqual({ label: "新任务", tone: "amber" });
+    expect(todoTypeMeta("TASK_REJECTED")).toEqual({ label: "被驳回", tone: "destructive" });
+  });
+
+  it("未知型：回退 type 原文 + 中性 tone，不炸不丢", () => {
+    expect(todoTypeMeta("SOMETHING_ELSE")).toEqual({ label: "SOMETHING_ELSE", tone: "default" });
   });
 });
 
 describe("todoHref", () => {
-  it("两型 v1 都跳项目详情（AGENT_WAIT 工作区深链到功能点再定）", () => {
+  it("dev 四型跳项目详情（AGENT_WAIT 工作区深链到功能点再定）", () => {
     expect(todoHref({ ...todo, type: "AGENT_WAIT" })).toBe("/projects/123456");
     expect(todoHref({ ...todo, type: "GATE_PENDING" })).toBe("/projects/123456");
+    expect(todoHref({ ...todo, type: "TASK_SUBMITTED", refId: "101" })).toBe("/projects/123456");
+    expect(todoHref({ ...todo, type: "RETEST_READY", refId: "123456" })).toBe(
+      "/projects/123456",
+    );
   });
 
-  it("projectId 缺失：返回 null 不导航", () => {
+  it("opc 两型跳任务详情（refId=taskId）", () => {
+    expect(todoHref({ ...todo, type: "NEW_TASK", refId: "101" })).toBe("/opc/tasks/101");
+    expect(todoHref({ ...todo, type: "TASK_REJECTED", refId: "101" })).toBe("/opc/tasks/101");
+  });
+
+  it("锚点缺失：返回 null 不导航", () => {
     expect(todoHref({ ...todo, projectId: "" })).toBeNull();
+    expect(todoHref({ ...todo, type: "NEW_TASK", refId: "" })).toBeNull();
   });
 });
 

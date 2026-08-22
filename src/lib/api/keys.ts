@@ -33,6 +33,18 @@ export const queryKeys = {
   },
   tasks: {
     all: ["tasks"] as const,
+    /** opc 我的任务卡片（assignee=me，新→旧）。 */
+    list: ["tasks", "list"] as const,
+    /** 任务详情（task + ProjectBrief + bugs[]）。 */
+    detail: (taskId: string) => ["tasks", "detail", taskId] as const,
+    /** dev 项目任务全量（含 submittedPayload / rejectReason 裁决面）。 */
+    projectTasks: (projectId: string) => ["tasks", "project", projectId] as const,
+    /** dev 项目 Bug 面板（三态行）。 */
+    projectBugs: (projectId: string) => ["tasks", "project", projectId, "bugs"] as const,
+  },
+  /** 账号（成员页只读表格 + dev 建任务指派下拉源）。 */
+  accounts: {
+    all: ["accounts"] as const,
   },
   /** 待办（issue #21）：SSE wait-raised / wait-settled / stage-changed 的失效目标。 */
   todos: {

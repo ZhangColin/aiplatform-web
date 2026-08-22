@@ -56,14 +56,25 @@ const PORTALS = [
   { name: "任务平台", href: "/opc" },
 ] as const;
 
-function useIsActive(href: string) {
+/**
+ * active 态 = 全部菜单项 href 的最长前缀匹配（pathname 命中多条前缀时只有最长者
+ * 高亮——门户落地页 /opc 与子页 /opc/todos 不再双亮）。
+ */
+function useActiveKey(groups: PortalSidebarProps["groups"]) {
   const pathname = usePathname();
-  return href === "/projects"
-    ? pathname === "/projects"
-    : pathname === href || pathname.startsWith(`${href}/`);
+  const items = groups.flatMap((group) => group.items);
+  let best: PortalNavItem | null = null;
+  for (const item of items) {
+    const matched = pathname === item.href || pathname.startsWith(`${item.href}/`);
+    if (matched && (best === null || item.href.length > best.href.length)) {
+      best = item;
+    }
+  }
+  return best?.key ?? null;
 }
 
 export function PortalSidebar({ portal, groups }: PortalSidebarProps) {
+  const activeKey = useActiveKey(groups);
   return (
     <Sidebar collapsible="icon">
       <SidebarHeader>
@@ -101,7 +112,7 @@ export function PortalSidebar({ portal, groups }: PortalSidebarProps) {
               <SidebarGroupContent>
                 <SidebarMenu>
                   {group.items.map((item) => (
-                    <SidebarNavItem key={item.key} item={item} />
+                    <SidebarNavItem key={item.key} item={item} active={item.key === activeKey} />
                   ))}
                 </SidebarMenu>
               </SidebarGroupContent>
@@ -123,8 +134,7 @@ export function PortalSidebar({ portal, groups }: PortalSidebarProps) {
   );
 }
 
-function SidebarNavItem({ item }: { item: PortalNavItem }) {
-  const active = useIsActive(item.href);
+function SidebarNavItem({ item, active }: { item: PortalNavItem; active: boolean }) {
   return (
     <SidebarMenuItem>
       <SidebarMenuButton isActive={active} tooltip={item.label} render={<Link href={item.href} />}>

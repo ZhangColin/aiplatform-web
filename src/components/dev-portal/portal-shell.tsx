@@ -1,6 +1,6 @@
 "use client";
 
-import { BellRing, FolderKanban, LayoutGrid } from "lucide-react";
+import { BellRing, FolderKanban, LayoutGrid, Users } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { PortalSidebar, type PortalNavItem } from "@/components/layout/portal-sidebar";
@@ -10,8 +10,8 @@ import { useTodoList } from "@/hooks/use-todos";
 
 /**
  * 开发平台场景装配（spec 0003 §1）：全量菜单——项目组（未归档项目 + 阶段徽章）
- * + 平台组（项目列表 / 待办中心）。待办徽章 (N) = dev 待办计数（issue #21，
- * view=dev 两型：AGENT_WAIT / GATE_PENDING；任务型随 A4）。
+ * + 平台组（项目列表 / 待办中心 / 成员）。待办徽章 (N) = dev 待办计数（四型：
+ * AGENT_WAIT / GATE_PENDING / TASK_SUBMITTED / RETEST_READY，issue #22）。
  */
 
 export function DevPortalShell({ children }: { children: ReactNode }) {
@@ -45,6 +45,7 @@ function useDevPortalGroups() {
       badgeTone: "amber",
       href: "/dev/todos",
     },
+    { key: "members", label: "成员", icon: <Users />, href: "/dev/members" },
   ];
 
   return [

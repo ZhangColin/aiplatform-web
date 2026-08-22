@@ -49,7 +49,7 @@ spec 0001 §2 标准页（页头 = Trigger + 任务标题 + 状态徽章），�
 ### 2.3 Bug 工作区（按任务类型两种形态）
 
 - **首轮测试任务**：多条 Bug 卡片式录入（动态增删），每条 = 标题 / 描述 / 复现步骤 / 严重级 / 截图附件；底部测试结果说明。
-- **复测任务**：Bug 清单（已修复态）逐条勾「复测通过 / 不通过」，不通过必填说明；底部结果说明。
+- **复测任务**：Bug 清单（已修复态）逐条勾「复测通过 / 不通过」，不通过必填说明；底部结果说明。**A4 勘定（#22）**：复测清单 = 详情 `bugs[]` 全量（后端权威集合，issue 前端约定「复测表单的 bugId 来源 = `GET /api/tasks/{taskId}` 的 `bugs[]`」），前端不再按已修复态二次过滤，行内亮 Bug 状态徽章兜底呈现。
 - **动作**：「开始测试」显式按钮（已发布 → 执行中留痕）；**提交 = 一次性整任务提交**（Bug 清单 + 结果说明）。
 
 ### 2.4 驳回返工
@@ -77,7 +77,7 @@ spec 0001 §2 标准页（页头 = Trigger + 任务标题 + 状态徽章），�
 - **ID 类型转换约定**：响应侧 `bugId` / `accountId` 为 string，提交侧（RetestResultPayload / CreateTaskCommand）为 int64——`Number()` 转换收口在提交构造处。
 - **驳回重交**：驳回 → 状态回执行中；首轮被驳回时 Bug 尚未入库（confirm 才入库），重交仍为首轮形状；表单预填来源 = `task.submittedPayload`（Map 形态对象，断言取 `bugs`）。
 - **枚举口径**：任务 status 1=已发布 2=执行中 3=已提交 4=已确认 5=已取消（已提交只能驳回不能取消，409 `TASK_002`）；severity 1=致命 2=严重 3=一般 4=轻微；Bug status 1=待修复 2=已修复 3=复测通过（服务端有 statusName）。
-- **dev 面板落点**：项目详情页新增任务面板（建任务表单 title / content / assigneeAccountId + 项目任务全量列表，已提交任务呈现 submittedPayload 明细并给 confirm / reject 裁决，reject reason 必填）+ Bug 面板（三态行；fixRunId / fixNote 内容随 aiplatform-server #27，字段占位）。
+- **dev 面板落点**：项目详情页新增任务面板（建任务表单 title / content / assigneeAccountId + 项目任务全量列表，已提交任务呈现 submittedPayload 明细并给 confirm / reject 裁决，reject reason 必填）+ Bug 面板（三态行；fixRunId / fixNote 内容随 aiplatform-server #27，字段占位）。**A4 勘定（#22）**：落点形态 = 主面板 tabs（spec 0001 §2 既定模式）——文档 / 任务 / Bug 三 tab，tab 条收编右栏开关；项目详情页双端共享（v1 单账号不分角色）。
 - **SSE**：`task-updated`（通知通道，payload `{ projectId, taskId, status }`）失效映射 #21 已预挂（tasks / projects / todos 三域）。
 
 ## 3. 待办中心
@@ -99,13 +99,13 @@ spec 0001 §2 标准页（页头 = Trigger + 任务标题 + 状态徽章），�
 ## 4. 成员页
 
 - v1 极简**只读**表格（shadcn Table）：头像 + 显示名 + 外部 ID + 创建时间；零操作。
-- 数据 = `GET /api/accounts`（后端 A2/A4）。**A4 到达（#22）**：随任务平台对接票顺手挂入（`AccountResponse` = accountId: string + displayName，建档顺序）；同一端点兼任 dev 建任务的指派下拉源（§2.7）。
+- 数据 = `GET /api/accounts`（后端 A2/A4）。**A4 到达（#22）**：随任务平台对接票顺手挂入（`AccountResponse` = accountId: string + displayName，建档顺序）；同一端点兼任 dev 建任务的指派下拉源（§2.7）。**A4 勘定（#22）**：创建时间字段未出 → 列清单收缩为头像 + 显示名 + 外部 ID（mono），后端补字段后回填。
 - 角色列与维护动作（将来 staff/opc 经成员页维护）在此页生长留缝。
 - 场景菜单中仅开发平台入口（页面本身仍通用壳标准页）。
 
 ## 5. 数据与状态口径
 
-ADR 0002 / 0003 指向；A4 `task-updated` SSE 触发任务列表 / 详情 / 待办 invalidate。无新增。
+ADR 0002 / 0003 指向；A4 `task-updated` SSE 触发任务列表 / 详情 / 待办 invalidate。**A4 勘定（#22）**：`preview-ready` 失效映射连带 tasks 域——OPC 任务卡片 / 详情的 previewUrl 只能经任务端点重拉点亮，这是唯一新增。
 
 - **todos 域（#21 落位）**：key 工厂 `todos.list(view)`（view 进 key）；`useTodoList` 挂 15s 门控轮询（通知通道）。`dispatchAgentEvent` 随之加 queryClient 参数（agent 桥失效的载体，工作台挂连接时传入）。
 

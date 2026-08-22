@@ -1,10 +1,10 @@
 import type { components } from "@/lib/api/schema";
 
 /**
- * 待办列表（issue #21，spec 0003 §3）：`GET /api/todos?view=dev|opc` 的计算式
- * 投影——view 是端点视角参数非待办属性（dev = 开发平台 / opc = 任务平台），
- * 任务型三款随 A4 到名册时此处扩 meta 即可。title 为后端生成的中性短文本，
- * 不含智能体产出内容。
+ * 待办列表（issue #21/#22，spec 0003 §3）：`GET /api/todos?view=dev|opc` 的计算式
+ * 投影——view 是端点视角参数非待办属性（dev = 开发平台 / opc = 任务平台）。dev 四型
+ * AGENT_WAIT / GATE_PENDING / TASK_SUBMITTED / RETEST_READY，opc 两型 NEW_TASK /
+ * TASK_REJECTED（A4 落定）。title 为后端生成的中性短文本，不含智能体产出内容。
  */
 
 /** swagger TodoItemResponse 原始形状（字段全可缺）。 */
@@ -36,26 +36,38 @@ export function normalizeTodo(raw: TodoItemResponse): TodoItem {
   };
 }
 
-/** 待办型呈现配置：徽章文案 + tone（amber=智能体侧等待、primary=主链门）。 */
+/** 待办型呈现配置：徽章文案 + tone（amber=智能体侧等待、primary=主链门/待裁决、destructive=被驳回）。 */
 export type TodoTypeMeta = {
   label: string;
-  tone: "amber" | "primary" | "default";
+  tone: "amber" | "primary" | "destructive" | "default";
 };
 
 const TODO_TYPE_META: Record<string, TodoTypeMeta> = {
   AGENT_WAIT: { label: "等答复", tone: "amber" },
   GATE_PENDING: { label: "待拍板", tone: "primary" },
+  // A4 落定（#22）：dev 任务两型 + opc 任务两型
+  TASK_SUBMITTED: { label: "待确认", tone: "primary" },
+  RETEST_READY: { label: "可复测", tone: "amber" },
+  NEW_TASK: { label: "新任务", tone: "amber" },
+  TASK_REJECTED: { label: "被驳回", tone: "destructive" },
 };
 
-/** 未知型（A4 任务型未上名册期间）：type 原文兜底呈现，不炸不丢。 */
+/** 未知型：type 原文兜底呈现，不炸不丢。 */
 export function todoTypeMeta(type: string): TodoTypeMeta {
   return TODO_TYPE_META[type] ?? { label: type, tone: "default" };
 }
 
+/** opc 任务型（refId=taskId）→ 任务详情；其余 dev 型 → 项目详情。 */
+const OPC_TASK_TYPES: ReadonlySet<string> = new Set(["NEW_TASK", "TASK_REJECTED"]);
+
 /**
- * 点击去向（spec 0003 §3）：v1 骨架两型均跳该项目详情（GATE_PENDING 的门按钮、
- * AGENT_WAIT 的等待点呈现都在详情/工作台侧）；projectId 缺失返回 null 不导航。
+ * 点击去向（spec 0003 §3/§3.1）：opc 两型 → `/opc/tasks/{refId}`（refId=taskId）；
+ * dev 四型沿 v1 口径跳项目详情（AGENT_WAIT 工作区深链到功能点再定）。锚点缺失
+ * 返回 null 不导航。
  */
 export function todoHref(todo: TodoItem): string | null {
+  if (OPC_TASK_TYPES.has(todo.type)) {
+    return todo.refId ? `/opc/tasks/${todo.refId}` : null;
+  }
   return todo.projectId ? `/projects/${todo.projectId}` : null;
 }

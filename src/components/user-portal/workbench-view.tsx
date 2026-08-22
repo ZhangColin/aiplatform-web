@@ -11,13 +11,14 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useProjectJourney } from "@/hooks/use-project";
 import { errorText } from "@/lib/api/api-error";
 
-import { DocPanel } from "./doc-panel";
+import { WorkbenchMainPanel } from "./main-panel";
 import { WorkbenchRightPanel } from "./right-panel";
 
 /**
  * 用户工作台（spec 0002 §4 需求端配置）· #20 最小形态：顶栏（项目名 + 环节
- * 徽章 + 六步面包屑）+ 主面板「文档」+ 右栏（项目信息/旅程/用量/想法池）。
- * 左 Agent 对话区、预览 tab 与 resizable 三栏框架随 #21 壳落位后并入。
+ * 徽章 + 六步面包屑）+ 主面板 tabs（文档 / 任务 / Bug，#22）+ 右栏（项目信息/
+ * 旅程/用量/想法池）。左 Agent 对话区、预览 tab 与 resizable 三栏框架随 #21 壳
+ * 落位后并入。
  */
 export function ProjectWorkbenchView({ projectId }: { projectId: string }) {
   const { data: detail, isPending, isError, error, refetch, steps, current } =
@@ -70,7 +71,7 @@ export function ProjectWorkbenchView({ projectId }: { projectId: string }) {
 
       <div className="flex min-h-0 flex-1">
         <div className="min-w-0 flex-1">
-          <DocPanel
+          <WorkbenchMainPanel
             projectId={projectId}
             rightOpen={rightOpen}
             onToggleRight={() => setRightOpen((v) => !v)}

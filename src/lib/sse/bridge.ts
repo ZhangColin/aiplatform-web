@@ -28,7 +28,8 @@ import {
 const NOTIFICATION_INVALIDATIONS = {
   "workspace-created": [queryKeys.projects.all],
   "stage-changed": [queryKeys.projects.all, queryKeys.todos.all],
-  "preview-ready": [queryKeys.projects.all],
+  // tasks 域连带：OPC 任务卡片 / 详情的 previewUrl 只能靠任务端点重拉点亮（#22）
+  "preview-ready": [queryKeys.projects.all, queryKeys.tasks.all],
   "workspace-destroyed": [queryKeys.projects.all],
   "task-updated": [queryKeys.tasks.all, queryKeys.projects.all, queryKeys.todos.all],
 } as const satisfies Record<NotificationEvent["type"], readonly (readonly unknown[])[]>;
