@@ -289,8 +289,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * 答复等待点（问答答复 / 权限批准或拒绝 / 转任务关闭）
-         * @description type=answer（answers=选项 label 二维）/ permission（approve）/ deferred（转任务，任务动作归修复编排链后续版本）。agent 收到答复续跑；权限拒绝累计达上限由平台终止（不形成审批循环）；成功后 SSE wait-settled（outcome=answered/approved/denied/deferred）
+         * 答复等待点（问答答复 / 权限批准或拒绝 / 转任务）
+         * @description type=answer（answers=选项 label 二维）/ permission（approve）/ deferred（转任务：task={title, content?, assigneeAccountId} 必填——关等待点 + 建任务存 waitId 引用，任务确认后自动复用原会话续跑（prompt=测试报告摘要））。agent 收到答复续跑；权限拒绝累计达上限由平台终止（不形成审批循环）；成功后 SSE wait-settled（outcome=answered/approved/denied/deferred）
          */
         post: operations["settle_1"];
         delete?: never;
@@ -401,6 +401,46 @@ export interface paths {
          * @description 项目级收件清单（A3 §4）：验收前后、期开期关都能记；kind 可空（收件时不强分类），source 缺省用户；入池是显式动作（驳回反馈不自动入池）。开新期时作为需求梳理输入
          */
         post: operations["addDemandEntry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{id}/bugs/{bugId}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * bogus Bug 手工关闭（reason 必填）
+         * @description OPEN/FIXED → VERIFIED + closed_reason——复测通过唯一关闭态的带理由别名动作，不加第四态（G3 谓词不变）；VERIFIED 终态再关 409 TASK_002。跨项目/不存在 404 TASK_005
+         */
+        post: operations["close"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{id}/bugs/dispatch-fixes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 修复（重）派发（幂等手动）
+         * @description 只派 OPEN ∧ 无修复 run 引用的 Bug；已有修复 run 在飞则空转（同项目同时至多一个修复 run，逐 Bug 一 run 一新会话串行链）。确认时点自动触发（首轮入库/复测退回），本端点是手动兜底——失败回池的 Bug 由下次派发重试
+         */
+        post: operations["dispatchFixes"];
         delete?: never;
         options?: never;
         head?: never;
@@ -711,8 +751,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * 项目用量（基础版：总量 + 分模型 + 分角色）
-         * @description 经计量查询端口按 subject=projectId 聚合（A1 §2.5），度量单位 token；金额（平台成本）与按期聚合随 A6 扩展（票 #29）
+         * 项目用量（总量 + 平台成本 + 分模型 + 分角色 + 按期）
+         * @description 经计量查询端口按 subject=projectId 聚合（A1 §2.5 + A6 §3）。cost 为平台成本口径（token × 事件时点生效单价的机械乘法，币种分桶不折算，无加价/售价）；unpriced 标注有用量但未配单价的档位（其分量不含于 cost，不伪装 0）；byIteration 按 dims.iterationId 聚合（run 发起时快照）——期后修复 run 不带该维度，入项目总量不入任何期桶（收口期成本定格）
          */
         get: operations["usage"];
         put?: never;
@@ -772,7 +812,7 @@ export interface paths {
         };
         /**
          * 项目 Bug 清单（新→旧）
-         * @description status：1=OPEN 待修复 2=FIXED 已修复 3=VERIFIED 复测通过（唯一关闭态；G3 谓词 open = status ≠ 3）。fix_run_id/fix_note 随 #27 修复链写入，closed_reason 随 #27 手工关闭
+         * @description status：1=OPEN 待修复 2=FIXED 已修复 3=VERIFIED 复测通过（唯一关闭态；G3 谓词 open = status ≠ 3）。fix_run_id/fix_note 随修复链写入（in-flight = OPEN ∧ fix_run_id 非空），closed_reason 随手工关闭
          */
         get: operations["list_2"];
         put?: never;
@@ -795,6 +835,26 @@ export interface paths {
          * @description 凭 aiplatform_session 会话返回 accountId + displayName；无会话 401（统一信封）。
          */
         get: operations["me"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/knowledge/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 知识语义检索
+         * @description 全局跨项目纯相似 topK（不过滤、不配额，A5 §3）。kind = 素材类别（ARTIFACT/QA/FEEDBACK/TEST_REPORT/BUG）；projectName 为来源项目（跨项目命中是特性）。q 空白 400 KNW_002、topK 非正 400 KNW_003；embedding 服务不可用时返回空列表（降级不炸）
+         */
+        get: operations["search"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1170,15 +1230,22 @@ export interface components {
             gateActor?: string;
             terminal?: boolean;
         };
+        DeferredTaskPayload: {
+            title: string;
+            content?: string;
+            /** Format: int64 */
+            assigneeAccountId: number;
+        };
         ProjectWaitSettleCommand: {
             type: string;
             answers?: string[][];
             approve?: boolean;
             note?: string;
+            task?: components["schemas"]["DeferredTaskPayload"];
         };
         ProjectAgentTaskCommand: {
             prompt: string;
-            /** @description 1=需求分析师, 2=开发工程师, 3=交付工程师, 4=架构师, 5=测试工程师, 6=原型开发工程师 */
+            /** @description 角色卡 code：1=BA 2=DEV 3=DELIVERY 4=ARCH 5=TEST 6=DEMO；缺省取阶段默认（1=需求分析师, 2=开发工程师, 3=交付工程师, 4=架构师, 5=测试工程师, 6=原型开发工程师） */
             role?: number;
         };
         ApiResponseProjectAgentTaskResponse: {
@@ -1244,6 +1311,17 @@ export interface components {
             createdBy?: number;
             /** Format: date-time */
             createdAt?: string;
+        };
+        CloseBugCommand: {
+            reason: string;
+        };
+        ApiResponseBugResponse: {
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["BugResponse"];
+            requestId?: string;
+            errors?: components["schemas"]["FieldError"][];
         };
         ApiResponseListWaitPointResponse: {
             /** Format: int32 */
@@ -1424,6 +1502,12 @@ export interface components {
             requestId?: string;
             errors?: components["schemas"]["FieldError"][];
         };
+        IterationUsage: {
+            iterationId?: string;
+            /** Format: int32 */
+            seq?: number;
+            tokens?: components["schemas"]["TokenUsage"];
+        };
         ModelUsage: {
             provider?: string;
             model?: string;
@@ -1432,8 +1516,13 @@ export interface components {
         ProjectUsageResponse: {
             projectId?: string;
             total?: components["schemas"]["TokenUsage"];
+            cost?: {
+                [key: string]: number;
+            };
+            unpriced?: components["schemas"]["UnpricedUsage"][];
             byModel?: components["schemas"]["ModelUsage"][];
             byRole?: components["schemas"]["RoleUsage"][];
+            byIteration?: components["schemas"]["IterationUsage"][];
         };
         RoleUsage: {
             role?: string;
@@ -1451,6 +1540,13 @@ export interface components {
             cacheWrite?: number;
             /** Format: int64 */
             reasoning?: number;
+        };
+        UnpricedUsage: {
+            provider?: string;
+            model?: string;
+            /** @description 1=输入, 2=输出, 3=缓存读, 4=缓存写, 5=推理 */
+            tokenKind?: number;
+            tokenKindName?: string;
         };
         ApiResponseListTaskResponse: {
             /** Format: int32 */
@@ -1507,6 +1603,20 @@ export interface components {
              * @example 张三
              */
             displayName?: string;
+        };
+        ApiResponseListKnowledgeSearchItemResponse: {
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["KnowledgeSearchItemResponse"][];
+            requestId?: string;
+            errors?: components["schemas"]["FieldError"][];
+        };
+        KnowledgeSearchItemResponse: {
+            kind?: string;
+            projectName?: string;
+            title?: string;
+            snippet?: string;
         };
         SseEmitter: {
             /** Format: int64 */
@@ -2098,6 +2208,55 @@ export interface operations {
             };
         };
     };
+    close: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                bugId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CloseBugCommand"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseBugResponse"];
+                };
+            };
+        };
+    };
+    dispatchFixes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseVoid"];
+                };
+            };
+        };
+    };
     archive: {
         parameters: {
             query?: never;
@@ -2565,6 +2724,29 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseMeResponse"];
+                };
+            };
+        };
+    };
+    search: {
+        parameters: {
+            query: {
+                q: string;
+                topK?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseListKnowledgeSearchItemResponse"];
                 };
             };
         };
