@@ -11,6 +11,7 @@ import {
   asPlatformAgentEvent,
   parseSseEnvelope,
   type NotificationEvent,
+  type PlatformAgentEvent,
 } from "./events";
 
 /**
@@ -26,11 +27,23 @@ import {
  */
 const NOTIFICATION_INVALIDATIONS = {
   "workspace-created": [queryKeys.projects.all],
-  "stage-changed": [queryKeys.projects.all],
+  "stage-changed": [queryKeys.projects.all, queryKeys.todos.all],
   "preview-ready": [queryKeys.projects.all],
   "workspace-destroyed": [queryKeys.projects.all],
-  "task-updated": [queryKeys.tasks.all, queryKeys.projects.all],
+  "task-updated": [queryKeys.tasks.all, queryKeys.projects.all, queryKeys.todos.all],
 } as const satisfies Record<NotificationEvent["type"], readonly (readonly unknown[])[]>;
+
+/**
+ * agent 流平台事件 → 失效前缀（issue #21）：等待点开关即待办增删（AGENT_WAIT
+ * 型），与 streams store 分发并存——同通知注册表形态，粗粒度、正确性走 REST。
+ * agent 通道工作台建连（ADR 0003），未挂连接期间待办实时性由门控轮询兜底。
+ */
+const AGENT_EVENT_INVALIDATIONS: Partial<
+  Record<PlatformAgentEvent["type"], readonly (readonly unknown[])[]>
+> = {
+  "wait-raised": [queryKeys.todos.all],
+  "wait-settled": [queryKeys.todos.all],
+};
 
 export function dispatchNotificationEvent(queryClient: QueryClient, event: SseEvent): void {
   const envelope = parseSseEnvelope(event.data);
@@ -81,13 +94,16 @@ const PASSTHROUGH_SEGMENT_KINDS: Record<string, "text" | "reasoning" | "patch" |
 };
 
 /** agent 流事件 → streams store（分段 id = SSE 完整事件 id，React key 白拿）。 */
-export function dispatchAgentEvent(event: SseEvent): void {
+export function dispatchAgentEvent(queryClient: QueryClient, event: SseEvent): void {
   const envelope = parseSseEnvelope(event.data);
   if (!envelope) return;
   const store = useAgentStreamsStore.getState();
 
   const platform = asPlatformAgentEvent(envelope);
   if (platform) {
+    for (const queryKey of AGENT_EVENT_INVALIDATIONS[platform.type] ?? []) {
+      void queryClient.invalidateQueries({ queryKey });
+    }
     switch (platform.type) {
       case "task-start": {
         const { payload } = platform;

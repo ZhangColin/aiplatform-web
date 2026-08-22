@@ -85,6 +85,23 @@ describe("bridge · 通知 → invalidate", () => {
     });
   });
 
+  it("stage-changed / task-updated → todos 域一并失效（待办为计算式投影，重拉而非增量）", async () => {
+    const todos = observeActiveQuery(queryClient, queryKeys.todos.all);
+    teardowns.push(todos.unsubscribe);
+    await todos.waitForSettled();
+
+    dispatchNotificationEvent(
+      queryClient,
+      notificationEvent("stage-changed", { projectId: "p1", stage: "DEV", stageLabel: "开发" }),
+    );
+    dispatchNotificationEvent(
+      queryClient,
+      notificationEvent("task-updated", { projectId: "p1", taskId: "t1", status: "SUBMITTED" }),
+    );
+
+    await vi.waitFor(() => expect(todos.fetchCount()).toBe(3));
+  });
+
   it("名册外 type 与坏数据：静默忽略，不抛不失效", async () => {
     const projects = observeActiveQuery(queryClient, queryKeys.projects.all);
     teardowns.push(projects.unsubscribe);
@@ -183,8 +200,16 @@ describe("bridge · 通知 → invalidate", () => {
 });
 
 describe("bridge · agent 流 → streams store", () => {
+  let queryClient: QueryClient;
+
   beforeEach(() => {
+    queryClient = new QueryClient();
+    queryClient.setDefaultOptions({ queries: { retry: false } });
     useAgentStreamsStore.setState({ runs: {}, order: [] });
+  });
+
+  afterEach(() => {
+    queryClient.clear();
   });
 
   function agentEvent(type: string, payload: Record<string, unknown>, id = "run1:1"): SseEvent {
@@ -193,9 +218,11 @@ describe("bridge · agent 流 → streams store", () => {
 
   it("task-start 建 run；text 透传入段（data 原样，id = SSE 事件 id）", () => {
     dispatchAgentEvent(
+      queryClient,
       agentEvent("task-start", { projectId: "p1", runId: "run1", prompt: "实现表单", model: "m1" }),
     );
     dispatchAgentEvent(
+      queryClient,
       agentEvent("text", { projectId: "p1", runId: "run1", data: { text: "最终文本" } }, "run1:2"),
     );
 
@@ -206,14 +233,17 @@ describe("bridge · agent 流 → streams store", () => {
 
   it("wait-raised → waiting + wait 段；task-finish → finished + 终态段", () => {
     dispatchAgentEvent(
+      queryClient,
       agentEvent("task-start", { projectId: "p1", runId: "run1" }),
     );
     dispatchAgentEvent(
+      queryClient,
       agentEvent("wait-raised", { projectId: "p1", runId: "run1", waitId: "w1", kind: "PERMISSION", summary: "pnpm build" }, "run1:5"),
     );
     expect(useAgentStreamsStore.getState().runs["run1"].status).toBe("waiting");
 
     dispatchAgentEvent(
+      queryClient,
       agentEvent("task-finish", { projectId: "p1", runId: "run1", sessionId: "s1", finish: "completed" }, "run1:9"),
     );
     const run = useAgentStreamsStore.getState().runs["run1"];
@@ -224,11 +254,30 @@ describe("bridge · agent 流 → streams store", () => {
     ]);
   });
 
+  it("wait-raised / wait-settled → todos 域失效（等待点开关即待办增删，重拉走 REST）", async () => {
+    const todos = observeActiveQuery(queryClient, queryKeys.todos.all);
+    const unsubscribe = todos.unsubscribe;
+    await todos.waitForSettled();
+
+    dispatchAgentEvent(
+      queryClient,
+      agentEvent("wait-raised", { projectId: "p1", runId: "run1", waitId: "w1", kind: "QUESTION", summary: "选哪个配色" }, "run1:5"),
+    );
+    dispatchAgentEvent(
+      queryClient,
+      agentEvent("wait-settled", { projectId: "p1", runId: "run1", waitId: "w1", outcome: "answered" }, "run1:6"),
+    );
+
+    await vi.waitFor(() => expect(todos.fetchCount()).toBe(3));
+    unsubscribe();
+  });
+
   it("未知透传 type → passthrough 段（开放集合不丢事件）；坏数据静默忽略", () => {
     dispatchAgentEvent(
+      queryClient,
       agentEvent("part-updated", { projectId: "p1", runId: "run1", data: { x: 1 } }, "run1:3"),
     );
-    expect(() => dispatchAgentEvent({ id: "y", data: "not json" })).not.toThrow();
+    expect(() => dispatchAgentEvent(queryClient, { id: "y", data: "not json" })).not.toThrow();
 
     const run = useAgentStreamsStore.getState().runs["run1"];
     expect(run.segments).toEqual([

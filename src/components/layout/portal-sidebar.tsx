@@ -49,8 +49,12 @@ export type PortalSidebarProps = {
   groups: { label: string; items: PortalNavItem[] }[];
 };
 
-/** v1 三门户（CONTEXT「门户」）；未建门户在切换器中置灰。 */
-const PORTALS = ["需求端", "开发平台", "任务平台"] as const;
+/** v1 三门户（CONTEXT「门户」）：切换 = 菜单 + 落地页一起换（spec 0003 §1），href 即各门户落地页。 */
+const PORTALS = [
+  { name: "需求端", href: "/" },
+  { name: "开发平台", href: "/dev" },
+  { name: "任务平台", href: "/opc" },
+] as const;
 
 function useIsActive(href: string) {
   const pathname = usePathname();
@@ -74,10 +78,14 @@ export function PortalSidebar({ portal, groups }: PortalSidebarProps) {
                 <span className="ml-auto text-[10px] text-muted-foreground">{portal} ▾</span>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start">
-                {PORTALS.map((name) => (
-                  <DropdownMenuItem key={name} disabled={name === portal}>
-                    {name}
-                    {name === portal ? "（当前）" : ""}
+                {PORTALS.map((item) => (
+                  <DropdownMenuItem
+                    key={item.name}
+                    disabled={item.name === portal}
+                    render={item.name === portal ? undefined : <Link href={item.href} />}
+                  >
+                    {item.name}
+                    {item.name === portal ? "（当前）" : ""}
                   </DropdownMenuItem>
                 ))}
               </DropdownMenuContent>

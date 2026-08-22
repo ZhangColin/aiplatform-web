@@ -30,7 +30,16 @@ const EMPTY_COPY: Record<ProjectListFilterKey, string> = {
   archived: "还没有归档的项目",
 };
 
-export function ProjectListView() {
+/** 页头文案可场景化覆写（spec 0002 §2：列表页是通用页面能力，按场景菜单取用）。 */
+export type ProjectListViewProps = {
+  title?: string;
+  description?: string;
+};
+
+export function ProjectListView({
+  title = "我的项目",
+  description = "每个项目从聊需求到交付共六步，需要你拍板时会明确告诉你",
+}: ProjectListViewProps) {
   const [filter, setFilter] = useState<ProjectListFilterKey>("all");
   const list = useProjectList(filter);
   const items = visibleProjects(list.data ?? [], filter);
@@ -42,10 +51,8 @@ export function ProjectListView() {
         <header className="mb-5 flex items-center gap-2">
           <SidebarTrigger className="size-7" />
           <div>
-            <h1 className="text-lg font-semibold">我的项目</h1>
-            <p className="text-xs text-muted-foreground">
-              每个项目从聊需求到交付共六步，需要你拍板时会明确告诉你
-            </p>
+            <h1 className="text-lg font-semibold">{title}</h1>
+            <p className="text-xs text-muted-foreground">{description}</p>
           </div>
         </header>
 

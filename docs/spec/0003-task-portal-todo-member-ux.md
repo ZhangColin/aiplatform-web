@@ -76,6 +76,13 @@ spec 0001 §2 标准页（页头 = Trigger + 任务标题 + 状态徽章），�
 - 菜单徽章 (N) = 场景类型计数和。
 - 待办 = **计算式投影**（后端 A2 口径，不落库）；数据经 SSE → invalidate（ADR 0002/0003），无新增。
 
+### 3.1 对接落地（issue #21，后端 aiplatform-server #25）
+
+- **端点**：`GET /api/todos?view=dev|opc`（缺省 `dev`，不分页，新者在前）；信封 `data: TodoItem[]`（`type`/`projectId`/`refId`/`title`/`createdAt`）。dev v1 两型：`AGENT_WAIT`（refId=waitId）/ `GATE_PENDING`（refId=projectId）；`view=opc` v1 恒空（任务三型随 A4）；非法 view → 400 统一信封；无会话 401 统一信封（同 `/api/me`）。
+- **SSE 失效口径（对 issue 措辞的勘定）**：`wait-raised` / `wait-settled` 在 **agent 流通道**（正本《SSE事件清单》），`stage-changed` / `task-updated` 在通知通道——todos 域失效两边都挂（bridge 通知注册表 + agent 侧 `AGENT_EVENT_INVALIDATIONS`）。agent 通道按 ADR 0003 工作台建连，未挂载期间待办实时性由 15s 门控轮询兜底（列表类看通知通道）。
+- **落地路由**：`/dev`（开发平台落地 = 项目列表，#20 组件场景化取用）+ `/dev/todos`（待办中心）+ `/opc`（任务平台落地 = 我的任务骨架，v1 消费 `view=opc` 恒空，任务卡片网格随 A4 替换）；切换器三选项 href 化。壳组件：`components/dev-portal/`、`components/opc-portal/`（对齐 `user-portal` 的场景目录拆分缝）。
+- **v1 点击去向（骨架壳）**：两型均跳 `/projects/{projectId}` 详情页（门按钮 #19 已在）；AGENT_WAIT 的工作区等待点深链（waitId/refId 消费）到工作台功能点再定（同 §7 口径）。
+
 ## 4. 成员页
 
 - v1 极简**只读**表格（shadcn Table）：头像 + 显示名 + 外部 ID + 创建时间；零操作。
@@ -86,6 +93,8 @@ spec 0001 §2 标准页（页头 = Trigger + 任务标题 + 状态徽章），�
 ## 5. 数据与状态口径
 
 ADR 0002 / 0003 指向；A4 `task-updated` SSE 触发任务列表 / 详情 / 待办 invalidate。无新增。
+
+- **todos 域（#21 落位）**：key 工厂 `todos.list(view)`（view 进 key）；`useTodoList` 挂 15s 门控轮询（通知通道）。`dispatchAgentEvent` 随之加 queryClient 参数（agent 桥失效的载体，工作台挂连接时传入）。
 
 ## 6. 前后端协作动作
 

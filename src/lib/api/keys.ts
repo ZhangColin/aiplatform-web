@@ -32,4 +32,10 @@ export const queryKeys = {
   tasks: {
     all: ["tasks"] as const,
   },
+  /** 待办（issue #21）：SSE wait-raised / wait-settled / stage-changed 的失效目标。 */
+  todos: {
+    all: ["todos"] as const,
+    /** 列表（view 进 key：dev=开发平台 / opc=任务平台）。 */
+    list: (view: "dev" | "opc") => ["todos", "list", view] as const,
+  },
 } as const;
