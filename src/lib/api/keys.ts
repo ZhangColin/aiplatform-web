@@ -18,6 +18,10 @@ export const queryKeys = {
    */
   projects: {
     all: ["projects"] as const,
+    /** 详情（含 stages[] 主链定义序列 + gate）。 */
+    detail: (id: string) => ["projects", id] as const,
+    /** 预览地址（挂 projects 域下，通知通道粗粒度失效天然覆盖点亮重拉）。 */
+    preview: (id: string) => ["projects", id, "preview"] as const,
   },
   tasks: {
     all: ["tasks"] as const,

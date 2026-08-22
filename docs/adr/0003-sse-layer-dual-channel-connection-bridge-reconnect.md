@@ -10,6 +10,7 @@
 ## 事件→状态桥
 
 - **通知通道 → 声明式失效注册表**：事件 type → query key 工厂列表的映射表，连接层收到事件查表执行 `invalidateQueries`，不写 switch 散落业务。v1 一律粗粒度前缀失效（失效是幂等信号不是数据搬运，Query 请求去重已压住浪费，实测有痛点再收粒度）；终态类事件同样只 invalidate，不直接改缓存。
+  - **修订（#19 落码，2026-08-22）——载荷展示白名单例外**：个别载荷字段 REST 重查拿不到（`stage-changed` 的 `rejected:true, reason` 驳回理由、`preview-ready` 的「有更新」信号），失效救不了展示。注册表旁增设 `NOTIFICATION_PAYLOAD_WRITERS` 白名单（bridge 内同构映射表），仅白名单事件把载荷写入轻量 `project-notices` store 页内呈现（桥仍是唯一事件写入方，模式同 streams store）；其余事件一律只失效。正确性仍以 REST 重查为准，store 只承载瞬时展示态。
 - **agent 通道 → `agent-streams` store**：按 runId 键控、run 内分段数组（text / thinking / tool 调用配对 / 终态标记），SSE handler 唯一写入方，Agent Feed 组件只读。驱逐：按项目留最近 1 个 run + 总量软上限 10——够回看刚才那次运行，内存有界。此形态即 T4 工作台原型票的数据契约。
 
 ## 断线恢复与兜底
@@ -34,7 +35,7 @@
 
 ## Consequences
 
-- 模块落点：`src/lib/sse/` 四件——`connection.ts`（原生 EventSource 封装：单例 / 建连 / 状态 / 失败计数 / 去重 / id 缝，StrictMode 双挂载幂等）、`events.ts`（手写判别联合镜像后端《SSE事件清单》名册——SSE 不进 swagger，这是唯一可行类型来源；文件头注释指正本，对接 issue 时对照更新）、`bridge.ts`（通知→失效注册表 + agent 流→streams 分发）、`provider.tsx`（"use client"，root layout，会话守卫建连）；React 侧读口两个：`useSseStatus()` 与其派生的门控轮询值 `useSseFallbackPolling()`（轮询兜底的载体，#16 回填）。store：`src/lib/store/sse-status.ts` + `src/lib/store/agent-streams.ts`。
+- 模块落点：`src/lib/sse/` 四件——`connection.ts`（原生 EventSource 封装：单例 / 建连 / 状态 / 失败计数 / 去重 / id 缝，StrictMode 双挂载幂等）、`events.ts`（手写判别联合镜像后端《SSE事件清单》名册——SSE 不进 swagger，这是唯一可行类型来源；文件头注释指正本，对接 issue 时对照更新）、`bridge.ts`（通知→失效注册表 + agent 流→streams 分发）、`provider.tsx`（"use client"，root layout，会话守卫建连）；React 侧读口两个：`useSseStatus()` 与其派生的门控轮询值 `useSseFallbackPolling()`（轮询兜底的载体，#16 回填）。store：`src/lib/store/sse-status.ts` + `src/lib/store/agent-streams.ts` + `src/lib/store/project-notices.ts`（#19：载荷展示白名单的落地）。
 - 执行票 #16：落码等后端片 1 swagger 就绪后的首个 SSE 对接 issue 解锁；届时一并实测 Next rewrite 对 SSE 的缓冲行为（后端 PoC ② 前端侧）。
 - 将来后端开 agent 流补发：Last-Event-ID 头（原生重连自带）+ 去重 Set 已就位，前端只加补发段落的呈现。
 - 多标签页各持一条通知连接——天然行为，不聚合。

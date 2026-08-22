@@ -2,6 +2,7 @@ import { QueryClient, QueryObserver } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useAgentStreamsStore } from "@/lib/store/agent-streams";
+import { useProjectNoticesStore } from "@/lib/store/project-notices";
 import { queryKeys } from "@/lib/api/keys";
 
 import { dispatchAgentEvent, dispatchNotificationEvent } from "./bridge";
@@ -96,6 +97,88 @@ describe("bridge · 通知 → invalidate", () => {
 
     await new Promise((r) => setTimeout(r, 20));
     expect(projects.fetchCount()).toBe(1);
+  });
+
+  describe("载荷展示白名单 → project-notices store", () => {
+    beforeEach(() => {
+      useProjectNoticesStore.setState({ notices: {}, order: [] });
+    });
+
+  it("stage-changed（rejected + reason）→ 写入驳回理由；失效照常发生", async () => {
+    const projects = observeActiveQuery(queryClient, queryKeys.projects.all);
+    teardowns.push(projects.unsubscribe);
+    await projects.waitForSettled();
+
+    dispatchNotificationEvent(
+      queryClient,
+      notificationEvent("stage-changed", {
+        projectId: "p1",
+        stage: "DEMO",
+        stageLabel: "原型",
+        rejected: true,
+        reason: "配色太深",
+      }),
+    );
+
+    expect(useProjectNoticesStore.getState().notices["p1"].rejection).toEqual({
+      stageLabel: "原型",
+      reason: "配色太深",
+    });
+    await vi.waitFor(() => expect(projects.fetchCount()).toBe(2));
+  });
+
+  it("stage-changed（approved）→ 清除该项目的驳回理由", () => {
+    useProjectNoticesStore.getState().setRejection("p1", { stageLabel: "原型", reason: "旧意见" });
+    dispatchNotificationEvent(
+      queryClient,
+      notificationEvent("stage-changed", {
+        projectId: "p1",
+        stage: "DEMO",
+        stageLabel: "原型",
+        approved: true,
+      }),
+    );
+    expect(useProjectNoticesStore.getState().notices["p1"]?.rejection).toBeUndefined();
+  });
+
+  it("stage-changed（rejected 但缺 reason / 纯推进）→ 不写 store", () => {
+    dispatchNotificationEvent(
+      queryClient,
+      notificationEvent("stage-changed", {
+        projectId: "p1",
+        stage: "DEV",
+        stageLabel: "开发",
+        rejected: true,
+      }),
+    );
+    dispatchNotificationEvent(
+      queryClient,
+      notificationEvent("stage-changed", { projectId: "p2", stage: "DEV", stageLabel: "开发" }),
+    );
+    expect(useProjectNoticesStore.getState().notices).toEqual({});
+  });
+
+  it("preview-ready → 置「有更新」位（预览面板手动刷新的信号源）", () => {
+    dispatchNotificationEvent(
+      queryClient,
+      notificationEvent("preview-ready", { projectId: "p1", url: "http://p1.localhost:4040" }),
+    );
+    expect(useProjectNoticesStore.getState().notices["p1"].previewUpdate).toBe(true);
+  });
+
+  it("白名单外事件（workspace-created 等）→ 不写 store", () => {
+    dispatchNotificationEvent(
+      queryClient,
+      notificationEvent("workspace-created", {
+        projectId: "p1",
+        projectName: "官网",
+        container: "c1",
+        projectType: "WEBSITE",
+        engine: "opencode",
+      }),
+    );
+    expect(useProjectNoticesStore.getState().notices).toEqual({});
+  });
   });
 });
 

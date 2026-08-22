@@ -2,6 +2,7 @@ import type { QueryClient } from "@tanstack/react-query";
 
 import { queryKeys } from "@/lib/api/keys";
 import { useAgentStreamsStore } from "@/lib/store/agent-streams";
+import { useProjectNoticesStore } from "@/lib/store/project-notices";
 
 import type { SseEvent } from "./connection";
 import {
@@ -39,7 +40,37 @@ export function dispatchNotificationEvent(queryClient: QueryClient, event: SseEv
   for (const queryKey of NOTIFICATION_INVALIDATIONS[notification.type]) {
     void queryClient.invalidateQueries({ queryKey });
   }
+  NOTIFICATION_PAYLOAD_WRITERS[notification.type]?.(notification);
 }
+
+/**
+ * 载荷展示白名单（ADR 0003 修订例外，spec 0002 §6）：仅这些事件把**REST 重查
+ * 拿不到的载荷**写入轻量 store 页内呈现（驳回理由 / 预览有更新信号）；其余
+ * 事件一律只失效。桥仍是 store 唯一事件写入方；正确性以 REST 重查为准。
+ */
+const NOTIFICATION_PAYLOAD_WRITERS: Partial<
+  Record<NotificationEvent["type"], (event: NotificationEvent) => void>
+> = {
+  // 注册表按 type 键派发，写入方内的判别守卫仅为编译期收窄（键即类型，不会走错分支）
+  "stage-changed": (event) => {
+    if (event.type !== "stage-changed") return;
+    const { payload } = event;
+    const store = useProjectNoticesStore.getState();
+    if (payload.rejected === true && payload.reason) {
+      store.setRejection(payload.projectId, {
+        stageLabel: payload.stageLabel,
+        reason: payload.reason,
+      });
+    } else if (payload.approved === true) {
+      // 再次拍板通过：驳回理由不再相关，随批清掉
+      store.clearRejection(payload.projectId);
+    }
+  },
+  "preview-ready": (event) => {
+    if (event.type !== "preview-ready") return;
+    useProjectNoticesStore.getState().markPreviewUpdate(event.payload.projectId);
+  },
+};
 
 /** 已知引擎透传名型 → 直入分段 kind（名册「通道二」引擎透传行；未知名型走 passthrough 段）。 */
 const PASSTHROUGH_SEGMENT_KINDS: Record<string, "text" | "reasoning" | "patch" | "tool"> = {
