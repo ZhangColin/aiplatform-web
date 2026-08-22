@@ -10,6 +10,9 @@ import type { components } from "@/lib/api/schema";
 /** swagger TodoItemResponse 原始形状（字段全可缺）。 */
 export type TodoItemResponse = components["schemas"]["TodoItemResponse"];
 
+/** 端点视角：dev=开发平台 / opc=任务平台（非法 view 后端 400，前端只传合法字面量）。 */
+export type TodoView = "dev" | "opc";
+
 /** 列表消费口径（缺省字段防御归一）。 */
 export type TodoItem = {
   /** 待办型：AGENT_WAIT=智能体等待答复/权限批准、GATE_PENDING=门待拍板（任务型随 A4）。 */

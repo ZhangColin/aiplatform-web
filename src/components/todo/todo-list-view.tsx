@@ -8,9 +8,9 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useTodoList, type TodoView } from "@/hooks/use-todos";
+import { useTodoList } from "@/hooks/use-todos";
 import { errorText } from "@/lib/api/api-error";
-import { todoHref, todoTypeMeta, type TodoItem } from "@/lib/todos/todo";
+import { todoHref, todoTypeMeta, type TodoItem, type TodoView } from "@/lib/todos/todo";
 import { cn } from "@/lib/utils";
 import { formatRelativeTime } from "@/lib/utils/time";
 

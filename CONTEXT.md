@@ -5,7 +5,7 @@ AI 开发平台的前端门户（Phase A：三门户）。业务术语（项目/
 ## Language
 
 **门户（Portal）**:
-平台的前端入口分区。v1 三门户：需求端（user）/ 开发平台（dev）/ 任务平台（opc）；管理后台（admin）建时加。代码按 `views/{user,dev,opc}` 分目录留拆分缝。
+平台的前端入口分区。v1 三门户：需求端（user）/ 开发平台（dev）/ 任务平台（opc）；管理后台（admin）建时加。场景壳按 `components/{user,dev,opc}-portal` 分目录留拆分缝（URL 段 `/`、`/dev`、`/opc` 承载场景）。
 _Avoid_: 端（后端 glossary 的「四门户」含 v1 不建的 admin）
 
 **工作台（Workbench）**:

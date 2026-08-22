@@ -5,9 +5,8 @@ import type { ReactNode } from "react";
 
 import { PortalSidebar, type PortalNavItem } from "@/components/layout/portal-sidebar";
 import { SidebarProvider } from "@/components/ui/sidebar";
-import { useProjectList } from "@/hooks/use-projects";
+import { useSidebarProjects } from "@/hooks/use-projects";
 import { useTodoList } from "@/hooks/use-todos";
-import { visibleProjects } from "@/lib/projects/list";
 
 /**
  * 开发平台场景装配（spec 0003 §1）：全量菜单——项目组（未归档项目 + 阶段徽章）
@@ -25,11 +24,10 @@ export function DevPortalShell({ children }: { children: ReactNode }) {
 }
 
 function useDevPortalGroups() {
-  // sidebar 项目列表 = 未归档口径（同需求端，spec 0002 §3）
-  const { data: projects } = useProjectList("all");
+  const projects = useSidebarProjects();
   const { data: todos } = useTodoList("dev");
 
-  const projectItems: PortalNavItem[] = visibleProjects(projects ?? [], "all").map((p) => ({
+  const projectItems: PortalNavItem[] = projects.map((p) => ({
     key: p.id,
     label: p.name || "未命名项目",
     icon: <FolderKanban />,

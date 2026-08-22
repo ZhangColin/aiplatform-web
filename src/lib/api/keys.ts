@@ -9,6 +9,8 @@
  * },
  * ```
  */
+import type { TodoView } from "@/lib/todos/todo";
+
 export const queryKeys = {
   /** 会话身份（spec 0004：staleTime Infinity，失效感知交给 401 全局出口）。 */
   me: ["me"] as const,
@@ -36,6 +38,6 @@ export const queryKeys = {
   todos: {
     all: ["todos"] as const,
     /** 列表（view 进 key：dev=开发平台 / opc=任务平台）。 */
-    list: (view: "dev" | "opc") => ["todos", "list", view] as const,
+    list: (view: TodoView) => ["todos", "list", view] as const,
   },
 } as const;

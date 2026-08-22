@@ -79,8 +79,8 @@ spec 0001 §2 标准页（页头 = Trigger + 任务标题 + 状态徽章），�
 ### 3.1 对接落地（issue #21，后端 aiplatform-server #25）
 
 - **端点**：`GET /api/todos?view=dev|opc`（缺省 `dev`，不分页，新者在前）；信封 `data: TodoItem[]`（`type`/`projectId`/`refId`/`title`/`createdAt`）。dev v1 两型：`AGENT_WAIT`（refId=waitId）/ `GATE_PENDING`（refId=projectId）；`view=opc` v1 恒空（任务三型随 A4）；非法 view → 400 统一信封；无会话 401 统一信封（同 `/api/me`）。
-- **SSE 失效口径（对 issue 措辞的勘定）**：`wait-raised` / `wait-settled` 在 **agent 流通道**（正本《SSE事件清单》），`stage-changed` / `task-updated` 在通知通道——todos 域失效两边都挂（bridge 通知注册表 + agent 侧 `AGENT_EVENT_INVALIDATIONS`）。agent 通道按 ADR 0003 工作台建连，未挂载期间待办实时性由 15s 门控轮询兜底（列表类看通知通道）。
-- **落地路由**：`/dev`（开发平台落地 = 项目列表，#20 组件场景化取用）+ `/dev/todos`（待办中心）+ `/opc`（任务平台落地 = 我的任务骨架，v1 消费 `view=opc` 恒空，任务卡片网格随 A4 替换）；切换器三选项 href 化。壳组件：`components/dev-portal/`、`components/opc-portal/`（对齐 `user-portal` 的场景目录拆分缝）。
+- **SSE 失效口径（对 issue 措辞的勘定）**：`wait-raised` / `wait-settled` 在 **agent 流通道**（正本《SSE事件清单》），`stage-changed` / `task-updated` 在通知通道——todos 域失效两边都挂（bridge 通知注册表 + agent 侧 `AGENT_EVENT_INVALIDATIONS`）。agent 通道按 ADR 0003 工作台建连；因失效源跨双通道，待办轮询兜底 = **双通道任一未连即 15s**（非列表类通用的只看通知通道）——骨架期 agent 通道未挂载即等价常开，验收④的 wait-raised 活体验证随工作台建连票解锁。refId（AGENT_WAIT=waitId）的消费同随工作台深链落地。
+- **落地路由**：`/dev`（开发平台落地 = 项目列表，#20 组件场景化取用）+ `/dev/todos`（待办中心）+ `/opc`（任务平台落地 = 我的任务骨架，v1 消费 `view=opc` 恒空，任务卡片网格随 A4 替换）；切换器三选项 href 化。壳组件：`components/dev-portal/`、`components/opc-portal/`（对齐 `user-portal` 的场景目录拆分缝）。菜单「成员」项与 `/api/accounts`（§4）随 A2/A4 后端就绪到达后挂入——本票 issue 端点面未含，书面豁免。
 - **v1 点击去向（骨架壳）**：两型均跳 `/projects/{projectId}` 详情页（门按钮 #19 已在）；AGENT_WAIT 的工作区等待点深链（waitId/refId 消费）到工作台功能点再定（同 §7 口径）。
 
 ## 4. 成员页

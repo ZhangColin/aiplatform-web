@@ -7,6 +7,7 @@ import type { ProjectDetailResponse } from "@/lib/main-chain/project";
 import {
   FILTER_STATUS,
   normalizeProjectSummary,
+  visibleProjects,
   type ProjectListFilterKey,
   type ProjectResponse,
 } from "@/lib/projects/list";
@@ -30,6 +31,12 @@ export function useProjectList(filter: ProjectListFilterKey = "all") {
 }
 
 export type { ProjectSummary } from "@/lib/projects/list";
+
+/** sidebar 项目列表 = 未归档口径（同列表页「全部」，spec 0002 §3）——user / dev 场景壳共用。 */
+export function useSidebarProjects() {
+  const { data } = useProjectList("all");
+  return visibleProjects(data ?? [], "all");
+}
 
 /** 归档（重复归档 409 PRJ_013 由调用侧 toast 后端 message）。 */
 export function useArchiveProject(projectId: string) {

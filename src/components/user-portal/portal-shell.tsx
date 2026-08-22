@@ -5,8 +5,7 @@ import type { ReactNode } from "react";
 
 import { PortalSidebar, type PortalNavItem } from "@/components/layout/portal-sidebar";
 import { SidebarProvider } from "@/components/ui/sidebar";
-import { useProjectList } from "@/hooks/use-projects";
-import { visibleProjects } from "@/lib/projects/list";
+import { useSidebarProjects } from "@/hooks/use-projects";
 
 /**
  * 需求端场景装配（spec 0002 §1 场景层）：同一套通用层框架，本门户的菜单内容 =
@@ -23,9 +22,7 @@ export function UserPortalShell({ children }: { children: ReactNode }) {
 }
 
 function useUserPortalGroups() {
-  // sidebar 项目列表 = 未归档口径（同列表页「全部」，spec 0002 §3）
-  const { data } = useProjectList("all");
-  const projects = visibleProjects(data ?? [], "all");
+  const projects = useSidebarProjects();
 
   const projectItems: PortalNavItem[] = projects.map((p) => ({
     key: p.id,

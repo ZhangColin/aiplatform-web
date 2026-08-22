@@ -12,6 +12,7 @@
 - **通知通道 → 声明式失效注册表**：事件 type → query key 工厂列表的映射表，连接层收到事件查表执行 `invalidateQueries`，不写 switch 散落业务。v1 一律粗粒度前缀失效（失效是幂等信号不是数据搬运，Query 请求去重已压住浪费，实测有痛点再收粒度）；终态类事件同样只 invalidate，不直接改缓存。
   - **修订（#19 落码，2026-08-22）——载荷展示白名单例外**：个别载荷字段 REST 重查拿不到（`stage-changed` 的 `rejected:true, reason` 驳回理由、`preview-ready` 的「有更新」信号），失效救不了展示。注册表旁增设 `NOTIFICATION_PAYLOAD_WRITERS` 白名单（bridge 内同构映射表），仅白名单事件把载荷写入轻量 `project-notices` store 页内呈现（桥仍是唯一事件写入方，模式同 streams store）；其余事件一律只失效。正确性仍以 REST 重查为准，store 只承载瞬时展示态。
 - **agent 通道 → `agent-streams` store**：按 runId 键控、run 内分段数组（text / thinking / tool 调用配对 / 终态标记），SSE handler 唯一写入方，Agent Feed 组件只读。驱逐：按项目留最近 1 个 run + 总量软上限 10——够回看刚才那次运行，内存有界。此形态即 T4 工作台原型票的数据契约。
+  - **修订（#21 落码，2026-08-22）——agent 侧失效注册表**：`wait-raised` / `wait-settled` 除写 streams store 外，按 `AGENT_EVENT_INVALIDATIONS` 一并失效 todos 域（待办含 AGENT_WAIT 型，等待点开关即待办增删），`dispatchAgentEvent` 相应加 queryClient 参数，与通知注册表同构、由将来 agent 通道挂载方传入。待办列表轮询兜底因数据源跨双通道改为「任一通道未连即 15s」：骨架期 agent 通道未挂载即等价常开，挂载后自然收敛。
 
 ## 断线恢复与兜底
 
