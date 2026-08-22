@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { useAgentStreamsStore } from "./agent-streams";
+import { latestProjectRun, useAgentStreamsStore } from "./agent-streams";
 
 /** zustand 单例 store：每个用例前重置回空表。 */
 function reset() {
@@ -87,5 +87,31 @@ describe("agent-streams store", () => {
     expect(state().runs["r1"]).toMatchObject({ prompt: "当前运行" });
     expect(state().runs["r1"].segments).toHaveLength(1);
     expect(state().runs["r0"]).toBeDefined();
+  });
+
+  describe("latestProjectRun（直播视图读口，#23）", () => {
+    it("空表 / 该项目无 run → undefined", () => {
+      expect(latestProjectRun(state(), "p1")).toBeUndefined();
+      state().startRun({ runId: "r1", projectId: "p2" });
+      expect(latestProjectRun(state(), "p1")).toBeUndefined();
+    });
+
+    it("多项目多 run：取本项目插入序最近的一个（直播只看当前 run）", () => {
+      state().startRun({ runId: "r1", projectId: "p1" });
+      state().startRun({ runId: "r2", projectId: "p2" });
+      state().startRun({ runId: "r3", projectId: "p1" }); // 驱逐 r1
+      state().startRun({ runId: "r4", projectId: "p3" });
+
+      expect(latestProjectRun(state(), "p1")?.runId).toBe("r3");
+      expect(latestProjectRun(state(), "p2")?.runId).toBe("r2");
+    });
+
+    it("迟到事件补建的 stub run 也是可读的最新 run（断线缺口补建不遮蔽）", () => {
+      state().startRun({ runId: "r1", projectId: "p1" });
+      state().appendSegment({ runId: "r9", projectId: "p1" }, { kind: "text", id: "r9:1", data: {} });
+
+      // order 尾部 = 最近补建的 r9（补建不驱逐，但确是该项目的最新可见 run）
+      expect(latestProjectRun(state(), "p1")?.runId).toBe("r9");
+    });
   });
 });

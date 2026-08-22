@@ -134,6 +134,22 @@ export const useAgentStreamsStore = create<AgentStreamsState>((set) => ({
     ),
 }));
 
+/**
+ * 直播视图读口（#23）：该项目插入序最近的一个 run（order 尾部倒查）。
+ * 驱逐已保证同项目至多 1 个 task-start 建的真 run；断线缺口补建的 stub
+ * 在 order 尾部时即最新可见 run（「回来重连后续播」的呈现对象）。
+ */
+export function latestProjectRun(
+  state: Pick<AgentStreamsState, "runs" | "order">,
+  projectId: string,
+): AgentRun | undefined {
+  for (let i = state.order.length - 1; i >= 0; i--) {
+    const run = state.runs[state.order[i]];
+    if (run?.projectId === projectId) return run;
+  }
+  return undefined;
+}
+
 /** 终态/等待分段推导 run 状态（T4 原型 RunStatus 契约：running/waiting/finished/error）。 */
 function nextRunStatus(
   current: AgentRunStatus,

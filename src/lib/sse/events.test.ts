@@ -78,6 +78,38 @@ describe("agent 流收窄", () => {
     expect(asPassthroughAgentEvent(env!)).toBeNull();
   });
 
+  it("knowledge-retrieved 按正本字段收窄：items = [{kind, projectName, title, snippet?}]（A5 #23 核对）", () => {
+    // 期望值来自正本「通道二」knowledge-retrieved 行 + aiplatform-server #28 契约示例
+    const env = parseSseEnvelope(
+      JSON.stringify({
+        type: "knowledge-retrieved",
+        payload: {
+          projectId: "1",
+          runId: "run-xxx",
+          items: [
+            { kind: "QA", projectName: "电商官网一期", title: "用哪个前端框架?", snippet: "问：…\n答：React" },
+            { kind: "ARTIFACT", projectName: "官网 demo", title: "PRD.md" },
+          ],
+        },
+        ts: "",
+      }),
+    );
+
+    expect(asPlatformAgentEvent(env!)).toMatchObject({
+      type: "knowledge-retrieved",
+      payload: {
+        projectId: "1",
+        runId: "run-xxx",
+        items: [
+          { kind: "QA", projectName: "电商官网一期", title: "用哪个前端框架?" },
+          { kind: "ARTIFACT", projectName: "官网 demo", title: "PRD.md" },
+        ],
+      },
+    });
+    // 平台 type 不落入透传口
+    expect(asPassthroughAgentEvent(env!)).toBeNull();
+  });
+
   it("引擎透传事件：data 为引擎 part 原样，字符串 type 照收", () => {
     const env = parseSseEnvelope(
       JSON.stringify({

@@ -6,6 +6,7 @@
 
 - **平台通知 `/api/events`：root layout 挂 provider，登录后单例一条，缺省全量不过滤**。切门户不断线（后端「门户布局级常开」取的是常开语义，不强制每门户一条）；未登录不建连；每标签页天然各持一条，不做跨标签页聚合。A2 后加 `userId` 过滤 = 改连接 URL 参数，连接管理层不动。
 - **agent 流 `/api/agent-events`：工作台 mount 建连（`?projectId=` 过滤）、unmount 即断**。用户中途离开、运行还在继续：streams 按 runId 留存，回来重连后续播，中间缺口 Phase A **不做交代**——事件只让 UI 活、正确性走 REST，终态以后端重查为准；后端将来开补发时前端增量承接（见 Consequences 的缝）。
+  - **修订（#23 落码，2026-08-22）——首个挂载方落地**：项目工作台页（`workbench-view.tsx`）经 `agent-channel.tsx` 的 `useAgentStreamChannel(projectId)` 建连，probe 会话守卫 + StrictMode 幂等形态同构通知 provider；呈现 = 主面板「直播」tab（知识命中区块 + 连接状态小指示 + 断流 10s toast），spec 0001 §4.2 的最小落码，全量舞台时间线归后续对接 issue。
 
 ## 事件→状态桥
 
@@ -36,7 +37,7 @@
 
 ## Consequences
 
-- 模块落点：`src/lib/sse/` 四件——`connection.ts`（原生 EventSource 封装：单例 / 建连 / 状态 / 失败计数 / 去重 / id 缝，StrictMode 双挂载幂等）、`events.ts`（手写判别联合镜像后端《SSE事件清单》名册——SSE 不进 swagger，这是唯一可行类型来源；文件头注释指正本，对接 issue 时对照更新）、`bridge.ts`（通知→失效注册表 + agent 流→streams 分发）、`provider.tsx`（"use client"，root layout，会话守卫建连）；React 侧读口两个：`useSseStatus()` 与其派生的门控轮询值 `useSseFallbackPolling()`（轮询兜底的载体，#16 回填）。store：`src/lib/store/sse-status.ts` + `src/lib/store/agent-streams.ts` + `src/lib/store/project-notices.ts`（#19：载荷展示白名单的落地）。
+- 模块落点：`src/lib/sse/`——`connection.ts`（原生 EventSource 封装：单例 / 建连 / 状态 / 失败计数 / 去重 / id 缝，StrictMode 双挂载幂等）、`events.ts`（手写判别联合镜像后端《SSE事件清单》名册——SSE 不进 swagger，这是唯一可行类型来源；文件头注释指正本，对接 issue 时对照更新）、`bridge.ts`（通知→失效注册表 + agent 流→streams 分发）、`provider.tsx`（"use client"，root layout，会话守卫建连通知通道）、`agent-channel.tsx`（agent 流通道挂载 hook，工作台页建连，#23）；React 侧读口两个：`useSseStatus()` 与其派生的门控轮询值 `useSseFallbackPolling()`（轮询兜底的载体，#16 回填）。store：`src/lib/store/sse-status.ts` + `src/lib/store/agent-streams.ts` + `src/lib/store/project-notices.ts`（#19：载荷展示白名单的落地）。
 - 执行票 #16：落码等后端片 1 swagger 就绪后的首个 SSE 对接 issue 解锁；届时一并实测 Next rewrite 对 SSE 的缓冲行为（后端 PoC ② 前端侧）。
 - 将来后端开 agent 流补发：Last-Event-ID 头（原生重连自带）+ 去重 Set 已就位，前端只加补发段落的呈现。
 - 多标签页各持一条通知连接——天然行为，不聚合。

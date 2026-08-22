@@ -290,6 +290,57 @@ describe("bridge · agent 流 → streams store", () => {
     unsubscribe();
   });
 
+  it("knowledge-retrieved → knowledge 段：items 原样入段、帧内顺序保持、段 id = SSE 事件 id（#23）", () => {
+    const items1 = [
+      { kind: "QA", projectName: "电商官网一期", title: "用哪个前端框架?", snippet: "问：…\n答：React" },
+      { kind: "BUG", projectName: "电商官网一期", title: "登录 500" },
+    ];
+    const items2 = [{ kind: "ARTIFACT", projectName: "官网 demo", title: "PRD.md", snippet: "做一个电商官网…" }];
+
+    dispatchAgentEvent(
+      queryClient,
+      agentEvent("knowledge-retrieved", { projectId: "p1", runId: "run1", items: items1 }, "run1:2"),
+    );
+    // 同 run 第二次检索注入（阶段首个任务外的后续任务也注入，A5 §3）：各成一段、顺序不乱
+    dispatchAgentEvent(
+      queryClient,
+      agentEvent("knowledge-retrieved", { projectId: "p1", runId: "run1", items: items2 }, "run1:7"),
+    );
+
+    const run = useAgentStreamsStore.getState().runs["run1"];
+    expect(run.segments).toEqual([
+      { kind: "knowledge", id: "run1:2", items: items1 },
+      { kind: "knowledge", id: "run1:7", items: items2 },
+    ]);
+  });
+
+  it("knowledge-retrieved 不进任何失效注册表：纯 streams store 展示态，无 REST 对应物（#23）", async () => {
+    const todos = observeActiveQuery(queryClient, queryKeys.todos.all);
+    const projects = observeActiveQuery(queryClient, queryKeys.projects.all);
+    const tasks = observeActiveQuery(queryClient, queryKeys.tasks.all);
+    await todos.waitForSettled();
+    await projects.waitForSettled();
+    await tasks.waitForSettled();
+
+    dispatchAgentEvent(
+      queryClient,
+      agentEvent(
+        "knowledge-retrieved",
+        { projectId: "p1", runId: "run1", items: [{ kind: "QA", projectName: "官网", title: "t" }] },
+        "run1:2",
+      ),
+    );
+
+    // 等一拍确认没有任何 invalidate 漏出（三段各只 fetch 过初始一次）
+    await new Promise((r) => setTimeout(r, 20));
+    expect(todos.fetchCount()).toBe(1);
+    expect(projects.fetchCount()).toBe(1);
+    expect(tasks.fetchCount()).toBe(1);
+    todos.unsubscribe();
+    projects.unsubscribe();
+    tasks.unsubscribe();
+  });
+
   it("未知透传 type → passthrough 段（开放集合不丢事件）；坏数据静默忽略", () => {
     dispatchAgentEvent(
       queryClient,
