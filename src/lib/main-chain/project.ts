@@ -18,6 +18,8 @@ export type ProjectDetail = {
   /** 当前段稳定键（stages[].name 的命中源）。 */
   stage: string;
   stageLabel: string;
+  /** 工作区 id（终端 exec 寻址面，issue #42）；未创建工作区时缺省。 */
+  workspaceId?: string;
   /** Integer code（1=开发中 2=已交付 3=已归档）；只透传，不进逻辑。 */
   status?: number;
   statusName?: string;
@@ -37,6 +39,7 @@ export function normalizeProjectDetail(raw: ProjectDetailResponse): ProjectDetai
     name: raw.name ?? "",
     stage: raw.stage ?? "",
     stageLabel: raw.stageLabel ?? "",
+    workspaceId: raw.workspaceId,
     status: raw.status,
     statusName: raw.statusName,
     stageTaskCount: raw.stageTaskCount,
