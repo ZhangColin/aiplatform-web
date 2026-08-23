@@ -99,13 +99,14 @@ function narrowWaitQuestion(raw: unknown): WaitQuestion | null {
         .map(narrowQuestionOption)
         .filter((opt): opt is QuestionOption => opt !== null)
     : [];
-  // 选项全缺 → 该题无可答内容，整题丢弃
-  if (options.length === 0) return null;
+  const custom = record.custom === true;
+  // 选项全缺且无自定义输入 → 该题无可答内容，整题丢弃（custom-only 题仍可作答，保留）
+  if (options.length === 0 && !custom) return null;
   return {
     header: typeof record.header === "string" ? record.header : "",
     question: typeof record.question === "string" ? record.question : "",
     multiple: record.multiple === true,
-    custom: record.custom === true,
+    custom,
     options,
   };
 }

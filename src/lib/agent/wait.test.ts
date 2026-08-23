@@ -133,6 +133,19 @@ describe("narrowQuestionBody", () => {
     });
   });
 
+  it("custom-only 题（无选项但可自定义）保留", () => {
+    expect(
+      narrowQuestionBody({
+        questions: [{ header: "补充说明", question: "还有什么想说的", custom: true, options: [] }],
+      }),
+    ).toEqual({
+      from: "",
+      questions: [
+        { header: "补充说明", question: "还有什么想说的", multiple: false, custom: true, options: [] },
+      ],
+    });
+  });
+
   it("非对象 body：回退空题集", () => {
     expect(narrowQuestionBody(undefined)).toEqual({ from: "", questions: [] });
     expect(narrowQuestionBody(null)).toEqual({ from: "", questions: [] });

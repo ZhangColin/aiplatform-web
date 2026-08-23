@@ -138,7 +138,10 @@ function QuestionCardBody({
     settle.mutate(
       { waitId: wait.waitId, command: buildAnswerCommand(answers) },
       {
-        onSuccess: () => onSettled?.(wait.waitId),
+        onSuccess: () => {
+          toast.success("已提交回答");
+          onSettled?.(wait.waitId);
+        },
         onError: (error) => toast.error(errorText(error, "提交回答失败")),
       },
     );
