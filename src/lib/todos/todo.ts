@@ -1,5 +1,7 @@
 import type { components } from "@/lib/api/schema";
 
+import { buildWorkbenchDeepLink } from "./deep-link";
+
 /**
  * 待办列表（issue #21/#22，spec 0003 §3）：`GET /api/todos?view=dev|opc` 的计算式
  * 投影——view 是端点视角参数非待办属性（dev = 开发平台 / opc = 任务平台）。dev 四型
@@ -57,17 +59,31 @@ export function todoTypeMeta(type: string): TodoTypeMeta {
   return TODO_TYPE_META[type] ?? { label: type, tone: "default" };
 }
 
-/** opc 任务型（refId=taskId）→ 任务详情；其余 dev 型 → 项目详情。 */
+/** opc 任务型（refId=taskId）→ 任务详情；其余 dev 型 → 工作台深链。 */
 const OPC_TASK_TYPES: ReadonlySet<string> = new Set(["NEW_TASK", "TASK_REJECTED"]);
 
 /**
- * 点击去向（spec 0003 §3/§3.1）：opc 两型 → `/opc/tasks/{refId}`（refId=taskId）；
- * dev 四型沿 v1 口径跳项目详情（AGENT_WAIT 工作区深链到功能点再定）。锚点缺失
- * 返回 null 不导航。
+ * 点击去向（spec 0003 §3，issue #44 深链落定）：opc 两型 → `/opc/tasks/{refId}`
+ * （refId=taskId）；dev 四型 → 开发平台工作台对应功能点——
+ * AGENT_WAIT → 对话模式定位等待点（`?wait=`）、GATE_PENDING → 门卡（`?focus=gate`）、
+ * TASK_SUBMITTED / RETEST_READY → 任务面板（`?focus=tasks`）。锚点缺失返回 null 不导航。
  */
 export function todoHref(todo: TodoItem): string | null {
   if (OPC_TASK_TYPES.has(todo.type)) {
     return todo.refId ? `/opc/tasks/${todo.refId}` : null;
   }
-  return todo.projectId ? `/projects/${todo.projectId}` : null;
+  if (!todo.projectId) return null;
+  switch (todo.type) {
+    case "AGENT_WAIT":
+      return todo.refId
+        ? buildWorkbenchDeepLink({ kind: "wait", waitId: todo.refId }, todo.projectId)
+        : `/dev/projects/${todo.projectId}`;
+    case "GATE_PENDING":
+      return buildWorkbenchDeepLink({ kind: "gate" }, todo.projectId);
+    case "TASK_SUBMITTED":
+    case "RETEST_READY":
+      return buildWorkbenchDeepLink({ kind: "tasks" }, todo.projectId);
+    default:
+      return `/dev/projects/${todo.projectId}`;
+  }
 }

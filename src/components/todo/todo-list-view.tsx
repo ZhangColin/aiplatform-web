@@ -17,8 +17,9 @@ import { formatRelativeTime } from "@/lib/utils/time";
 
 /**
  * 待办列表（issue #21，spec 0003 §3）：同一组件双端场景配置（view + 文案）。
- * v1 不分组不过滤——时间倒序单列表 + 类型徽章；点击按 projectId 跳项目详情
- * （AGENT_WAIT 工作区等待点深链到功能点再定）。opc 视图 v1 恒空（任务型随 A4）。
+ * v1 不分组不过滤——时间倒序单列表 + 类型徽章；点击去向由 `todoHref` 落深链
+ * （issue #44：AGENT_WAIT → 工作台对话模式定位等待点、GATE_PENDING → 门卡、
+ * 任务两型 → 任务面板、opc 两型 → 任务详情）。
  */
 
 export type TodoListViewProps = {

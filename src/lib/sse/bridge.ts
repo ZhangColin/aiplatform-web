@@ -42,8 +42,9 @@ const NOTIFICATION_INVALIDATIONS = {
 const AGENT_EVENT_INVALIDATIONS: Partial<
   Record<PlatformAgentEvent["type"], readonly (readonly unknown[])[]>
 > = {
-  "wait-raised": [queryKeys.todos.all],
-  "wait-settled": [queryKeys.todos.all],
+  // 等待点开关 = 待办增删 + 项目 waits 域（pending 列表）刷新（#45）
+  "wait-raised": [queryKeys.todos.all, queryKeys.projects.all],
+  "wait-settled": [queryKeys.todos.all, queryKeys.projects.all],
 };
 
 export function dispatchNotificationEvent(queryClient: QueryClient, event: SseEvent): void {

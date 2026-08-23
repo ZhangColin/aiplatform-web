@@ -30,6 +30,8 @@ export const queryKeys = {
     demandPool: (id: string) => ["projects", id, "demand-pool"] as const,
     /** 用量简版（五档 token）。 */
     usage: (id: string) => ["projects", id, "usage"] as const,
+    /** HITL 等待点（跨会话 PENDING，issue #45）：wait-raised / wait-settled 失效目标。 */
+    waits: (id: string) => ["projects", id, "waits"] as const,
   },
   tasks: {
     all: ["tasks"] as const,

@@ -51,13 +51,21 @@ describe("todoTypeMeta", () => {
 });
 
 describe("todoHref", () => {
-  it("dev 四型跳项目详情（AGENT_WAIT 工作区深链到功能点再定）", () => {
-    expect(todoHref({ ...todo, type: "AGENT_WAIT" })).toBe("/projects/123456");
-    expect(todoHref({ ...todo, type: "GATE_PENDING" })).toBe("/projects/123456");
-    expect(todoHref({ ...todo, type: "TASK_SUBMITTED", refId: "101" })).toBe("/projects/123456");
-    expect(todoHref({ ...todo, type: "RETEST_READY", refId: "123456" })).toBe(
-      "/projects/123456",
+  it("dev 四型跳工作台深链（issue #44：AGENT_WAIT 消费 waitId / 门卡 / 任务面板）", () => {
+    expect(todoHref({ ...todo, type: "AGENT_WAIT", refId: "w789" })).toBe(
+      "/dev/projects/123456?wait=w789",
     );
+    expect(todoHref({ ...todo, type: "GATE_PENDING" })).toBe("/dev/projects/123456?focus=gate");
+    expect(todoHref({ ...todo, type: "TASK_SUBMITTED", refId: "101" })).toBe(
+      "/dev/projects/123456?focus=tasks",
+    );
+    expect(todoHref({ ...todo, type: "RETEST_READY", refId: "123456" })).toBe(
+      "/dev/projects/123456?focus=tasks",
+    );
+  });
+
+  it("AGENT_WAIT 缺 refId（waitId）：回退工作台不定位", () => {
+    expect(todoHref({ ...todo, type: "AGENT_WAIT", refId: "" })).toBe("/dev/projects/123456");
   });
 
   it("opc 两型跳任务详情（refId=taskId）", () => {

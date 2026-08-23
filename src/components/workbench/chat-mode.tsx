@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Check, CircleAlert, CircleStop } from "lucide-react";
 
+import { WaitCard } from "@/components/agent/wait-card";
 import { AGENT_ROLES, buildTaskCommand, roleByCode } from "@/lib/agent/task-command";
 import { GateCard } from "@/components/main-chain/gate-card";
 import {
@@ -13,6 +14,7 @@ import {
 } from "@/lib/store/agent-streams";
 import { formatElapsed } from "@/lib/utils/time";
 import { useProjectJourney } from "@/hooks/use-project";
+import { useProjectWaits } from "@/hooks/use-waits";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -23,31 +25,57 @@ import { Spinner } from "@/components/ui/spinner";
 import { MessageFeed } from "./message-feed";
 import { PromptComposer } from "./prompt-composer";
 
+/** 对话模式深链聚焦（issue #44）：定位等待点 / 门卡。 */
+export type ChatFocus = { kind: "wait"; waitId: string } | { kind: "gate" };
+
 /**
- * 对话模式（spec 0001 §4.1，issue #40/#43）：消息流自上而下 + 门卡嵌流底 + 底部
- * 运行条（任务号 + 计时 + 终止占位）+ 下任务输入框（可选角色卡 1–6，缺省取阶段
- * 默认）。消息流只读 streams store（桥唯一写入方），切 tab 不丢状态；门卡就绪时
- * 挂到流底（#43），驳回理由由 StageRejectionBanner 在 Agent 区顶呈现。
+ * 对话模式（spec 0001 §4.1，issue #40/#43/#45）：消息流自上而下 + HITL 等待点卡
+ * 与门卡并列嵌流底 + 底部运行条（任务号 + 计时 + 终止占位）+ 下任务输入框（可选
+ * 角色卡 1–6，缺省取阶段默认）。消息流只读 streams store（桥唯一写入方），切 tab
+ * 不丢状态；驳回理由由 StageRejectionBanner 在 Agent 区顶呈现。深链 `focus` 命中
+ * 时给对应卡加 ring 高亮并滚动到视口中心（#44 消费 waitId）。
  */
-export function ChatMode({ projectId }: { projectId: string }) {
+export function ChatMode({ projectId, focus }: { projectId: string; focus?: ChatFocus }) {
   // 直播视图读口复用：该项目插入序最近的一个 run（#23）。返回引用稳定，run 内容
   // 变更（分段追加）时 store 替换 run 对象 → 自然触发本组件重渲染。
   const run = useAgentStreamsStore((s) => latestProjectRun(s, projectId));
   const { data: detail } = useProjectJourney(projectId);
+  const waits = useProjectWaits(projectId);
+  const footerRef = useRef<HTMLDivElement>(null);
+
+  // 深链定位：等待点卡 / 门卡渲染后滚动到视口中心（focus 参数不变时只滚一次）
+  useEffect(() => {
+    if (!focus || waits.isPending) return;
+    const selector =
+      focus.kind === "wait"
+        ? `[data-wait-id="${CSS.escape(focus.waitId)}"]`
+        : '[data-focus-gate="true"]';
+    footerRef.current?.querySelector(selector)?.scrollIntoView({ block: "center", behavior: "smooth" });
+  }, [focus, waits.isPending, waits.data]);
+
+  const gate = detail?.gate ?? null;
+  const footer = (
+    <div ref={footerRef} className="space-y-3">
+      {(waits.data ?? []).map((wait) => (
+        <WaitCard
+          key={wait.waitId}
+          projectId={projectId}
+          wait={wait}
+          highlight={focus?.kind === "wait" && focus.waitId === wait.waitId}
+        />
+      ))}
+      {gate !== null && (
+        <div data-focus-gate={focus?.kind === "gate" ? "true" : undefined}>
+          <GateCard projectId={projectId} stageLabel={detail?.stageLabel ?? ""} gate={gate} />
+        </div>
+      )}
+    </div>
+  );
 
   return (
     <div className="flex h-full min-h-0 flex-col">
       <ScrollArea className="min-h-0 flex-1">
-        <MessageFeed
-          run={run}
-          footer={
-            <GateCard
-              projectId={projectId}
-              stageLabel={detail?.stageLabel ?? ""}
-              gate={detail?.gate ?? null}
-            />
-          }
-        />
+        <MessageFeed run={run} footer={footer} />
       </ScrollArea>
       <div className="border-t bg-background p-3">
         {run && <RunningBar run={run} />}

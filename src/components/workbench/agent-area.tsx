@@ -1,37 +1,57 @@
 "use client";
 
-import { Inbox, Radio } from "lucide-react";
+import { Radio } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { StageRejectionBanner } from "@/components/main-chain/rejection-banner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useProjectJourney } from "@/hooks/use-project";
+import { useProjectWaits } from "@/hooks/use-waits";
 
 import { AdvisorChat } from "./advisor-chat";
-import { ChatMode } from "./chat-mode";
+import { ChatMode, type ChatFocus } from "./chat-mode";
 import { PanelPlaceholder } from "./panel-placeholder";
+import { PendingQueue } from "./pending-queue";
 
 /**
  * Agent 区（通用层，spec 0001 §4 / spec 0002 §4）：同一任务的多副面孔。开发平台
  * = 三模式 tab（对话 / 直播 / 待处理）；需求端 = 顾问单对话模式（无直播 / 待处理）。
  * 顶常驻驳回理由横幅（#43：StageRejectionBanner 消费 project-notices store，桥为
- * 唯一写入方），跨模式可见。#44 待处理、#45 HITL 队列仍占位。
+ * 唯一写入方），跨模式可见。待处理 tab 计数徽章 = 待处理等待点 + 门就绪（#44）。
  */
 export type AgentAreaVariant = "advisor" | "dev";
 
-export function AgentArea({ variant, projectId }: { variant: AgentAreaVariant; projectId: string }) {
+export function AgentArea({
+  variant,
+  projectId,
+  focus,
+}: {
+  variant: AgentAreaVariant;
+  projectId: string;
+  /** 深链聚焦（仅 dev 对话模式消费，issue #44）。 */
+  focus?: ChatFocus;
+}) {
   return (
     <div className="flex h-full min-h-0 flex-col">
       <StageRejectionBanner projectId={projectId} className="mx-2 mt-2 shrink-0" />
       {variant === "advisor" ? (
         <AdvisorChat projectId={projectId} />
       ) : (
-        <DevAgentTabs projectId={projectId} />
+        <DevAgentTabs projectId={projectId} focus={focus} />
       )}
     </div>
   );
 }
 
-function DevAgentTabs({ projectId }: { projectId: string }) {
+function DevAgentTabs({ projectId, focus }: { projectId: string; focus?: ChatFocus }) {
+  const { data: waits } = useProjectWaits(projectId);
+  const { data: detail } = useProjectJourney(projectId);
+  // 待处理计数 = 待处理等待点 + 门可拍板（口径对齐 GateCard：显式 false 才锁，
+  // undefined 视为未知交后端 409 兜底，故 `ready !== false` 即计入）
+  const gate = detail?.gate;
+  const gateActionable = gate != null && gate.ready !== false;
+  const pendingCount = (waits?.length ?? 0) + (gateActionable ? 1 : 0);
+
   return (
     <Tabs defaultValue="chat" className="flex min-h-0 flex-1 flex-col">
       <AgentAreaHeader>
@@ -44,11 +64,16 @@ function DevAgentTabs({ projectId }: { projectId: string }) {
           </TabsTrigger>
           <TabsTrigger value="todo" className="text-xs">
             待处理
+            {pendingCount > 0 && (
+              <span className="ml-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-500 px-1 text-[10px] font-medium text-amber-950">
+                {pendingCount}
+              </span>
+            )}
           </TabsTrigger>
         </TabsList>
       </AgentAreaHeader>
       <TabsContent value="chat" className="min-h-0 flex-1">
-        <ChatMode projectId={projectId} />
+        <ChatMode projectId={projectId} focus={focus} />
       </TabsContent>
       <TabsContent value="live" className="min-h-0 flex-1">
         <PanelPlaceholder icon={<Radio />}>
@@ -56,9 +81,7 @@ function DevAgentTabs({ projectId }: { projectId: string }) {
         </PanelPlaceholder>
       </TabsContent>
       <TabsContent value="todo" className="min-h-0 flex-1">
-        <PanelPlaceholder icon={<Inbox />}>
-          攒下的决策项队列会出现在这里
-        </PanelPlaceholder>
+        <PendingQueue projectId={projectId} />
       </TabsContent>
     </Tabs>
   );

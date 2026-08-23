@@ -20,13 +20,16 @@ export function WorkbenchMainPanel({
   projectId,
   rightOpen,
   onToggleRight,
+  initialTab = "docs",
 }: {
   projectId: string;
   rightOpen: boolean;
   onToggleRight: () => void;
+  /** 深链初始 tab（issue #44：TASK_SUBMITTED / RETEST_READY → "tasks"）。 */
+  initialTab?: string;
 }) {
   return (
-    <Tabs defaultValue="docs" className="h-full min-h-0 gap-0">
+    <Tabs defaultValue={initialTab} className="h-full min-h-0 gap-0">
       <div className="flex h-10 shrink-0 items-center gap-1 border-b px-2">
         <TabsList variant="line" className="h-8">
           <TabsTrigger value="docs">文档</TabsTrigger>

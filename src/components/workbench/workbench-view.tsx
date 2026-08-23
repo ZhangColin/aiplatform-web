@@ -20,7 +20,9 @@ import { useAgentStreamChannel } from "@/lib/sse/agent-channel";
 import { useSseStatus } from "@/lib/sse/provider";
 
 import { AgentArea, type AgentAreaVariant } from "./agent-area";
+import type { ChatFocus } from "./chat-mode";
 import { WorkbenchRunStatus, WorkbenchShell } from "./workbench-shell";
+import type { WorkbenchDeepLink } from "@/lib/todos/deep-link";
 
 /**
  * 工作台装配（通用层 D 壳，spec 0001 §3 / issue #37）：左 Agent 区 + 中主面板
@@ -36,12 +38,24 @@ export type WorkbenchVariant = AgentAreaVariant;
 export function WorkbenchView({
   projectId,
   variant = "advisor",
+  deepLink,
 }: {
   projectId: string;
   variant?: WorkbenchVariant;
+  /** 待办深链（issue #44）：wait/gate → 对话模式聚焦，tasks → 主面板任务 tab。 */
+  deepLink?: WorkbenchDeepLink | null;
 }) {
   const { data: detail, isPending, isError, error, refetch, steps, current } =
     useProjectJourney(projectId);
+
+  // 深链 → 对话模式聚焦 / 主面板初始 tab（映射在此，不散落子组件）
+  const chatFocus: ChatFocus | undefined =
+    deepLink?.kind === "wait"
+      ? { kind: "wait", waitId: deepLink.waitId }
+      : deepLink?.kind === "gate"
+        ? { kind: "gate" }
+        : undefined;
+  const mainTab = deepLink?.kind === "tasks" ? "tasks" : undefined;
 
   useAgentStreamChannel(projectId);
   const agentStatus = useSseStatus("agent");
@@ -109,12 +123,13 @@ export function WorkbenchView({
         </>
       }
       running={<WorkbenchRunStatus />}
-      left={<AgentArea variant={variant} projectId={projectId} />}
+      left={<AgentArea variant={variant} projectId={projectId} focus={chatFocus} />}
       center={({ rightOpen, toggleRight }) => (
         <WorkbenchMainPanel
           projectId={projectId}
           rightOpen={rightOpen}
           onToggleRight={toggleRight}
+          initialTab={mainTab}
         />
       )}
       right={
