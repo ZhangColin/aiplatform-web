@@ -42,16 +42,24 @@ export function ChatMode({ projectId, focus }: { projectId: string; focus?: Chat
   const { data: detail } = useProjectJourney(projectId);
   const waits = useProjectWaits(projectId);
   const footerRef = useRef<HTMLDivElement>(null);
+  // focus 归一为原始字符串 key；滚成一次后用 ref 记录，避免依赖 focus 对象 /
+  // waits.data 的引用稳定性——15s 轮询重渲染不再反复回中（「只滚一次」语义）。
+  const focusKey =
+    focus?.kind === "wait" ? `wait:${focus.waitId}` : focus?.kind === "gate" ? "gate" : null;
+  const scrolledKey = useRef<string | null>(null);
 
-  // 深链定位：等待点卡 / 门卡渲染后滚动到视口中心（focus 参数不变时只滚一次）
   useEffect(() => {
-    if (!focus || waits.isPending) return;
+    if (!focusKey || waits.isPending) return;
+    if (scrolledKey.current === focusKey) return;
     const selector =
-      focus.kind === "wait"
+      focus?.kind === "wait"
         ? `[data-wait-id="${CSS.escape(focus.waitId)}"]`
         : '[data-focus-gate="true"]';
-    footerRef.current?.querySelector(selector)?.scrollIntoView({ block: "center", behavior: "smooth" });
-  }, [focus, waits.isPending, waits.data]);
+    const el = footerRef.current?.querySelector(selector);
+    if (!el) return; // 目标卡尚未挂载（数据未到），留待下次数据变更再试
+    scrolledKey.current = focusKey;
+    el.scrollIntoView({ block: "center", behavior: "smooth" });
+  }, [focusKey, focus, waits.isPending, waits.data]);
 
   const gate = detail?.gate ?? null;
   const footer = (
