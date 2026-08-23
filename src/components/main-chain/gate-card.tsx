@@ -24,8 +24,12 @@ import { cn } from "@/lib/utils";
  */
 
 export type GateCardCopy = {
-  /** 卡头动作提示。 */
+  /** 卡头动作提示（CardDescription 前缀）。 */
   title: string;
+  /** 卡标题主文案：开发平台「决策门」，需求端该门等待语（spec 0002 §5 禁词）。 */
+  heading: string;
+  /** 是否显示拍板方（actor）徽章；需求端隐藏技术称谓（默认 true）。 */
+  showActor?: boolean;
   lockedHint: string;
   approveLabel: string;
   rejectToggleLabel: string;
@@ -34,10 +38,14 @@ export type GateCardCopy = {
   cancelLabel: string;
   approvedToast: string;
   rejectedToast: string;
+  /** 底部提示行。 */
+  footer: string;
 };
 
 const DEFAULT_COPY: GateCardCopy = {
   title: "等你拍板",
+  heading: "决策门",
+  showActor: true,
   lockedHint: "门禁条件未满足，暂不能操作",
   approveLabel: "通过",
   rejectToggleLabel: "驳回",
@@ -46,6 +54,7 @@ const DEFAULT_COPY: GateCardCopy = {
   cancelLabel: "取消",
   approvedToast: "已通过",
   rejectedToast: "意见已原样转给智能体",
+  footer: "通过即推进；驳回会停留在当前环节，可修改后再次拍板。",
 };
 
 export function GateCard({
@@ -109,8 +118,10 @@ export function GateCard({
           {text.title} · {stageLabel}
         </CardDescription>
         <CardTitle className="flex items-center gap-2 text-base">
-          决策门
-          {gate.actor && <Badge variant="secondary" className="h-5 text-[10px]">{gate.actor}</Badge>}
+          {text.heading}
+          {text.showActor !== false && gate.actor && (
+            <Badge variant="secondary" className="h-5 text-[10px]">{gate.actor}</Badge>
+          )}
           {locked && (
             <Badge variant="outline" className="h-5 gap-1 text-[10px] text-muted-foreground">
               <Lock className="size-3" /> 未就绪
@@ -169,9 +180,7 @@ export function GateCard({
         )}
 
         <Separator />
-        <p className="text-xs text-muted-foreground">
-          通过即推进；{text.rejectToggleLabel}会停留在当前环节，可修改后再次拍板。
-        </p>
+        <p className="text-xs text-muted-foreground">{text.footer}</p>
       </CardContent>
     </Card>
   );

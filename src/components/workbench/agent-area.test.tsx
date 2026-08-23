@@ -29,6 +29,13 @@ describe("AgentArea", () => {
     expect(html).not.toContain("待处理");
   });
 
+  it("advisor 顾问对话已接真：补充需求输入在，dev 下任务 / 角色卡不在", () => {
+    const html = render("advisor");
+    expect(html).toContain("补充需求");
+    expect(html).not.toContain("给智能体下任务");
+    expect(html).not.toContain("阶段默认");
+  });
+
   it("dev 三模式 tab 骨架：对话 / 直播 / 待处理均就位", () => {
     const html = render("dev");
     expect(html).toContain("对话");

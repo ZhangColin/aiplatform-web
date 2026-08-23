@@ -5,10 +5,13 @@ import { useEffect, useRef } from "react";
 import { toast } from "sonner";
 
 import { JourneyBreadcrumb } from "@/components/main-chain/journey-views";
+import { GateCard } from "@/components/main-chain/gate-card";
+import { StageTimeline } from "@/components/main-chain/stage-views";
 import { WorkbenchMainPanel } from "@/components/user-portal/main-panel";
 import { WorkbenchRightPanel } from "@/components/user-portal/right-panel";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { SidebarInset, SidebarTrigger } from "@/components/ui/sidebar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useProjectJourney } from "@/hooks/use-project";
@@ -17,7 +20,6 @@ import { useAgentStreamChannel } from "@/lib/sse/agent-channel";
 import { useSseStatus } from "@/lib/sse/provider";
 
 import { AgentArea, type AgentAreaVariant } from "./agent-area";
-import { PanelPlaceholder } from "./panel-placeholder";
 import { WorkbenchRunStatus, WorkbenchShell } from "./workbench-shell";
 
 /**
@@ -117,7 +119,7 @@ export function WorkbenchView({
       )}
       right={
         variant === "dev" ? (
-          <DevStageTaskPanel />
+          <DevStageTaskPanel projectId={projectId} />
         ) : (
           <WorkbenchRightPanel projectId={projectId} />
         )
@@ -128,13 +130,38 @@ export function WorkbenchView({
 }
 
 /**
- * 开发平台右栏（spec 0001 §3「阶段·任务面板」）：#37 只落壳占位——期步骤·决策门·
- * 测试任务的实际内容由 #43（门卡）/ #45（HITL 队列）等后续票填。
+ * 开发平台右栏（spec 0001 §3「阶段·任务面板」）：期步骤（StageTimeline）+ 决策门
+ * （GateCard，#43 接线）+ 测试任务（占位，#45 HITL 队列后续填）。决策门就绪时
+ * 当场可拍板，与对话流底的门卡同源（同一 `gate` + hooks）。
  */
-function DevStageTaskPanel() {
+function DevStageTaskPanel({ projectId }: { projectId: string }) {
+  const { data: detail, progress } = useProjectJourney(projectId);
+
   return (
-    <PanelPlaceholder title="阶段 · 任务">
-      期步骤、决策门与测试任务会出现在这里
-    </PanelPlaceholder>
+    <ScrollArea className="h-full">
+      <div className="space-y-4 p-4">
+        <section className="space-y-2">
+          <h3 className="text-xs font-medium text-muted-foreground">期步骤</h3>
+          {progress ? (
+            <StageTimeline progress={progress} />
+          ) : (
+            <Skeleton className="h-20 w-full" />
+          )}
+        </section>
+
+        <GateCard
+          projectId={projectId}
+          stageLabel={detail?.stageLabel ?? ""}
+          gate={detail?.gate ?? null}
+        />
+
+        <section className="space-y-2">
+          <h3 className="text-xs font-medium text-muted-foreground">测试任务</h3>
+          <p className="rounded-lg border border-dashed p-4 text-center text-xs text-muted-foreground">
+            测试任务卡（执行方 / Bug 清单 / 确认·驳回）随 HITL 队列落
+          </p>
+        </section>
+      </div>
+    </ScrollArea>
   );
 }

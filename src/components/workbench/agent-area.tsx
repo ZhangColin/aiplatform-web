@@ -1,35 +1,39 @@
 "use client";
 
-import { Bot, Inbox, Radio } from "lucide-react";
+import { Inbox, Radio } from "lucide-react";
 import type { ReactNode } from "react";
 
+import { StageRejectionBanner } from "@/components/main-chain/rejection-banner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
+import { AdvisorChat } from "./advisor-chat";
 import { ChatMode } from "./chat-mode";
 import { PanelPlaceholder } from "./panel-placeholder";
 
 /**
- * Agent 区（通用层，spec 0001 §4）：同一任务的多副面孔。开发平台 = 三模式
- * tab（对话 / 直播 / 待处理）；需求端 = 顾问单对话模式（不显示直播 / 待处理，
- * spec 0002 §4）。#37 只落壳——三 tab 骨架就位；对话模式由 #40 填（消息流 +
- * 下任务输入 + 运行条），直播（#41）与待处理（#44）仍占位。
+ * Agent 区（通用层，spec 0001 §4 / spec 0002 §4）：同一任务的多副面孔。开发平台
+ * = 三模式 tab（对话 / 直播 / 待处理）；需求端 = 顾问单对话模式（无直播 / 待处理）。
+ * 顶常驻驳回理由横幅（#43：StageRejectionBanner 消费 project-notices store，桥为
+ * 唯一写入方），跨模式可见。#44 待处理、#45 HITL 队列仍占位。
  */
 export type AgentAreaVariant = "advisor" | "dev";
 
 export function AgentArea({ variant, projectId }: { variant: AgentAreaVariant; projectId: string }) {
-  if (variant === "advisor") {
-    return (
-      <div className="flex h-full min-h-0 flex-col">
-        <AgentAreaHeader>顾问对话</AgentAreaHeader>
-        <PanelPlaceholder icon={<Bot />}>
-          需求梳理问答卡与门卡会嵌在这里
-        </PanelPlaceholder>
-      </div>
-    );
-  }
-
   return (
-    <Tabs defaultValue="chat" className="flex h-full min-h-0 flex-col">
+    <div className="flex h-full min-h-0 flex-col">
+      <StageRejectionBanner projectId={projectId} className="mx-2 mt-2 shrink-0" />
+      {variant === "advisor" ? (
+        <AdvisorChat projectId={projectId} />
+      ) : (
+        <DevAgentTabs projectId={projectId} />
+      )}
+    </div>
+  );
+}
+
+function DevAgentTabs({ projectId }: { projectId: string }) {
+  return (
+    <Tabs defaultValue="chat" className="flex min-h-0 flex-1 flex-col">
       <AgentAreaHeader>
         <TabsList className="h-7">
           <TabsTrigger value="chat" className="text-xs">

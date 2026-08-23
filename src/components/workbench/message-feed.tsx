@@ -1,0 +1,235 @@
+"use client";
+
+import { BookMarked, Brain, Check, ChevronRight, CircleAlert, FilePen, FileSearch, Terminal } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+
+import { KnowledgeHitCard, type KnowledgeItem } from "@/components/agent/knowledge-hit";
+import { segmentPatch, segmentText, segmentTool } from "@/lib/agent/segments";
+import type { AgentRun, AgentStreamSegment } from "@/lib/store/agent-streams";
+import { cn } from "@/lib/utils";
+
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent } from "@/components/ui/card";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible";
+import { Spinner } from "@/components/ui/spinner";
+
+/**
+ * 消息流（spec 0001 §4.1，issue #40）：自上而下渲染 streams store 的 run 分段
+ * （系统胶囊 / 用户右泡 / agent 段落 / 工具 chip / 思考折叠 / patch 摘要 / 知识
+ * 命中卡）。开发平台对话模式与需求端顾问对话共用同一流——差异（下任务 vs 补充
+ * 需求输入、门卡文案）由场景层经 `footer` / `empty` 插槽注入，本组件只读 store
+ * 不写业务文案。
+ */
+export function MessageFeed({
+  run,
+  footer,
+  empty,
+}: {
+  run: AgentRun | undefined;
+  /** 嵌流底容器位（HITL 卡 / 门卡并列，spec 0001 §4.1），由场景层注入。 */
+  footer?: ReactNode;
+  /** 无 run 时的空态引导；缺省 = 开发平台口径。 */
+  empty?: ReactNode;
+}) {
+  const bottomRef = useRef<HTMLDivElement>(null);
+  const segmentCount = run?.segments.length ?? 0;
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ block: "end" });
+  }, [segmentCount, run?.runId]);
+
+  if (!run) {
+    return (
+      <div className="flex h-full min-h-0 flex-col">
+        <div className="flex flex-1 flex-col items-center justify-center gap-2 p-6 text-sm text-muted-foreground">
+          {empty ?? (
+            <>
+              <p>给智能体下一条任务，消息流会在这里展开</p>
+              <p className="text-xs text-muted-foreground/70">
+                任务被接受后，执行过程实时回流（文本 / 工具 / 补丁 / 知识命中）
+              </p>
+            </>
+          )}
+        </div>
+        {footer ? <div className="space-y-3 p-4 pt-0">{footer}</div> : null}
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-3 p-4 pb-6">
+      {/* 用户右泡（task-start 的 prompt） */}
+      {run.prompt ? (
+        <div className="flex justify-end">
+          <div className="max-w-[85%] whitespace-pre-wrap rounded-xl bg-primary px-3 py-2 text-sm text-primary-foreground">
+            {run.prompt}
+          </div>
+        </div>
+      ) : null}
+
+      {run.segments.map((segment) => (
+        <SegmentView key={segment.id} segment={segment} />
+      ))}
+
+      {footer}
+
+      <div ref={bottomRef} />
+    </div>
+  );
+}
+
+function SegmentView({ segment }: { segment: AgentStreamSegment }) {
+  switch (segment.kind) {
+    case "role":
+      return (
+        <SystemCapsule>
+          已分配角色 · <span className="font-medium">{segment.roleLabel}</span>
+          <span className="opacity-70">（{segment.stage}）</span>
+        </SystemCapsule>
+      );
+    case "knowledge":
+      return <KnowledgeCard items={segment.items} />;
+    case "text": {
+      const text = segmentText(segment.data);
+      return text ? <AgentParagraph text={text} /> : null;
+    }
+    case "reasoning": {
+      const text = segmentText(segment.data);
+      return text ? <ReasoningCollapse text={text} /> : null;
+    }
+    case "tool":
+      return <ToolChip {...segmentTool(segment.data)} />;
+    case "patch":
+      return <PatchSummary {...segmentPatch(segment.data)} />;
+    case "wait":
+      return (
+        <SystemCapsule className="border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-400">
+          <CircleAlert className="size-3" /> 等待你的处理 · {segment.summary}
+        </SystemCapsule>
+      );
+    case "wait-settled":
+      return <SystemCapsule>等待点已处理 · {segment.outcome}</SystemCapsule>;
+    case "error":
+      return (
+        <SystemCapsule className="border-destructive/40 bg-destructive/10 text-destructive">
+          <CircleAlert className="size-3" /> {segment.message}
+        </SystemCapsule>
+      );
+    case "finish":
+      return <SystemCapsule>任务完成 · {segment.finish}</SystemCapsule>;
+    case "step":
+      // 步骤边界是直播模式的语义（§4.2），对话模式不呈现
+      return null;
+    case "passthrough":
+      return <SystemCapsule>引擎事件 · {segment.type}</SystemCapsule>;
+    default:
+      return null;
+  }
+}
+
+// ── 基础块 ────────────────────────────────────────────────────────────────
+
+function SystemCapsule({ children, className }: { children: React.ReactNode; className?: string }) {
+  return (
+    <div className="flex justify-center">
+      <Badge
+        variant="secondary"
+        className={cn("inline-flex max-w-full gap-1 font-normal", className)}
+      >
+        {children}
+      </Badge>
+    </div>
+  );
+}
+
+function AgentParagraph({ text }: { text: string }) {
+  return (
+    <div className="max-w-[92%] whitespace-pre-wrap rounded-xl bg-muted px-3 py-2 text-sm leading-relaxed">
+      {text}
+    </div>
+  );
+}
+
+function ReasoningCollapse({ text }: { text: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <Collapsible open={open} onOpenChange={setOpen}>
+      <CollapsibleTrigger className="flex items-center gap-1.5 rounded-md px-1 py-0.5 text-xs text-muted-foreground hover:text-foreground">
+        <Brain className="size-3.5" />
+        思考过程
+        <ChevronRight className={cn("size-3 transition-transform", open && "rotate-90")} />
+      </CollapsibleTrigger>
+      <CollapsibleContent>
+        <p className="mt-1 whitespace-pre-wrap border-l-2 pl-3 text-xs leading-relaxed text-muted-foreground">
+          {text}
+        </p>
+      </CollapsibleContent>
+    </Collapsible>
+  );
+}
+
+/** 工具 chip（进行中 spinner / 已执行 ✓，spec 0001 §5）。 */
+function ToolChip({ name, arg, status }: { name: string; arg: string; status: "running" | "done" }) {
+  const Icon = name === "bash" ? Terminal : name === "edit" ? FilePen : FileSearch;
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center gap-1.5 rounded-md border px-2 py-1 font-mono text-xs",
+        status === "running"
+          ? "border-primary/40 bg-primary/5 text-primary"
+          : "border-border bg-muted/50 text-muted-foreground",
+      )}
+    >
+      <Icon className="size-3.5 shrink-0" />
+      <span className="font-sans font-medium">{name}</span>
+      {arg && <span className="max-w-56 truncate opacity-80">{arg}</span>}
+      {status === "running" ? <Spinner className="size-3" /> : <Check className="size-3.5" />}
+    </span>
+  );
+}
+
+function PatchSummary({
+  path,
+  added,
+  removed,
+  summary,
+}: {
+  path: string;
+  added: number;
+  removed: number;
+  summary: string;
+}) {
+  return (
+    <div className="rounded-lg border bg-muted/30 px-3 py-2 font-mono text-xs">
+      <div className="flex items-center gap-2">
+        <FilePen className="size-3.5 text-muted-foreground" />
+        <span className="font-sans">{path || "补丁"}</span>
+        <span className="ml-auto font-sans text-emerald-600 dark:text-emerald-400">+{added}</span>
+        <span className="font-sans text-red-600 dark:text-red-400">−{removed}</span>
+      </div>
+      {summary && <p className="mt-1 font-sans text-muted-foreground">{summary}</p>}
+    </div>
+  );
+}
+
+/** 知识命中卡容器（spec 0001 §5：来源 + 所属项目 + chunk 摘要；条目卡走共享 KnowledgeHitCard）。 */
+function KnowledgeCard({ items }: { items: KnowledgeItem[] }) {
+  return (
+    <Card className="border-indigo-500/30 bg-indigo-500/5 py-2">
+      <CardContent className="px-3">
+        <p className="flex items-center gap-1.5 text-xs font-medium text-indigo-700 dark:text-indigo-300">
+          <BookMarked className="size-3.5" />
+          平台知识命中（{items.length} 条 · 检索注入）
+        </p>
+        <ul className="mt-1.5 space-y-1.5">
+          {items.map((item, i) => (
+            <KnowledgeHitCard key={i} item={item} />
+          ))}
+        </ul>
+      </CardContent>
+    </Card>
+  );
+}
