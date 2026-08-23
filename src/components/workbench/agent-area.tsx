@@ -1,21 +1,22 @@
 "use client";
 
-import { Bot, Inbox, MessageSquare, Radio } from "lucide-react";
+import { Bot, Inbox, Radio } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
+import { ChatMode } from "./chat-mode";
 import { PanelPlaceholder } from "./panel-placeholder";
 
 /**
  * Agent 区（通用层，spec 0001 §4）：同一任务的多副面孔。开发平台 = 三模式
  * tab（对话 / 直播 / 待处理）；需求端 = 顾问单对话模式（不显示直播 / 待处理，
- * spec 0002 §4）。#37 只落壳——三个 tab 骨架就位，内容占位，业务内容由后续票
- * （#40 对话 / #41 直播 / #44 待处理）填。
+ * spec 0002 §4）。#37 只落壳——三 tab 骨架就位；对话模式由 #40 填（消息流 +
+ * 下任务输入 + 运行条），直播（#41）与待处理（#44）仍占位。
  */
 export type AgentAreaVariant = "advisor" | "dev";
 
-export function AgentArea({ variant }: { variant: AgentAreaVariant }) {
+export function AgentArea({ variant, projectId }: { variant: AgentAreaVariant; projectId: string }) {
   if (variant === "advisor") {
     return (
       <div className="flex h-full min-h-0 flex-col">
@@ -43,9 +44,7 @@ export function AgentArea({ variant }: { variant: AgentAreaVariant }) {
         </TabsList>
       </AgentAreaHeader>
       <TabsContent value="chat" className="min-h-0 flex-1">
-        <PanelPlaceholder icon={<MessageSquare />}>
-          下任务输入与消息流会出现在这里
-        </PanelPlaceholder>
+        <ChatMode projectId={projectId} />
       </TabsContent>
       <TabsContent value="live" className="min-h-0 flex-1">
         <PanelPlaceholder icon={<Radio />}>

@@ -45,6 +45,8 @@ export type AgentRun = {
   model?: string;
   engine?: string;
   sessionId?: string;
+  /** 运行起始时间戳（ms，issue #40 运行条计时锚）。建 run 时落；断线补建的 stub 近似 now。 */
+  startedAt?: number;
   status: AgentRunStatus;
   segments: AgentStreamSegment[];
 };
@@ -93,6 +95,7 @@ function ensureRun(set: SetFn, input: StartRunInput, evict: boolean): void {
     prompt: input.prompt,
     model: input.model,
     engine: input.engine,
+    startedAt: Date.now(),
     status: "running",
     segments: [],
   };

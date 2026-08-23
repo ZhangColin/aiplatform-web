@@ -107,7 +107,7 @@ export function WorkbenchView({
         </>
       }
       running={<WorkbenchRunStatus />}
-      left={<AgentArea variant={variant} />}
+      left={<AgentArea variant={variant} projectId={projectId} />}
       center={({ rightOpen, toggleRight }) => (
         <WorkbenchMainPanel
           projectId={projectId}

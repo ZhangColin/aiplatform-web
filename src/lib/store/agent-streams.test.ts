@@ -25,6 +25,7 @@ describe("agent-streams store", () => {
       status: "running",
       segments: [],
     });
+    expect(typeof state().runs["r1"].startedAt).toBe("number");
     expect(state().order).toEqual(["r1"]);
   });
 
