@@ -64,3 +64,22 @@ export function visibleProjects<T extends { archived?: boolean }>(
 ): T[] {
   return filter === "all" ? items.filter((p) => p.archived !== true) : items;
 }
+
+/**
+ * 「最近的项目」（spec 0002 §3.1 落地页）：createdAt 倒序取前 limit 条，
+ * 缺 createdAt 沉底不抛（不改写原数组）。
+ */
+export function recentProjects<T extends { createdAt?: string }>(
+  items: T[],
+  limit = 4,
+): T[] {
+  return [...items]
+    .sort((a, b) => {
+      const ta = a.createdAt ? Date.parse(a.createdAt) : NaN;
+      const tb = b.createdAt ? Date.parse(b.createdAt) : NaN;
+      if (Number.isNaN(ta)) return 1;
+      if (Number.isNaN(tb)) return -1;
+      return tb - ta;
+    })
+    .slice(0, limit);
+}

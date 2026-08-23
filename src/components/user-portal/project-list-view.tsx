@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 
 import { PortalContent } from "@/components/layout/portal-sidebar";
 import { Button } from "@/components/ui/button";
@@ -34,11 +34,14 @@ const EMPTY_COPY: Record<ProjectListFilterKey, string> = {
 export type ProjectListViewProps = {
   title?: string;
   description?: string;
+  /** 页头右侧动作（如 dev 场景「新建项目」入口，spec 0002 §2 同形态建项目）。 */
+  headerAction?: ReactNode;
 };
 
 export function ProjectListView({
   title = "我的项目",
   description = "每个项目从聊需求到交付共六步，需要你拍板时会明确告诉你",
+  headerAction,
 }: ProjectListViewProps) {
   const [filter, setFilter] = useState<ProjectListFilterKey>("all");
   const list = useProjectList(filter);
@@ -54,6 +57,7 @@ export function ProjectListView({
             <h1 className="text-lg font-semibold">{title}</h1>
             <p className="text-xs text-muted-foreground">{description}</p>
           </div>
+          {headerAction && <div className="ml-auto">{headerAction}</div>}
         </header>
 
         <ToggleGroup

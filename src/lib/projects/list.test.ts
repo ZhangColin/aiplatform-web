@@ -4,6 +4,7 @@ import {
   FILTER_STATUS,
   PROJECT_LIST_FILTERS,
   normalizeProjectSummary,
+  recentProjects,
   visibleProjects,
   type ProjectSummary,
 } from "./list";
@@ -45,6 +46,30 @@ describe("项目列表过滤（issue #20 四态）", () => {
     expect(
       normalizeProjectSummary({ id: "p2", name: "宠物医院官网", statusName: "开发中" }),
     ).toMatchObject({ id: "p2", name: "宠物医院官网", statusName: "开发中" });
+  });
+});
+
+describe("最近项目（issue #39 落地页：createdAt 倒序取前 N）", () => {
+  it("按 createdAt 倒序取前 4；缺 createdAt 沉底不抛", () => {
+    const items = [
+      { id: "old", createdAt: "2026-08-01T00:00:00Z" },
+      { id: "none" },
+      { id: "new", createdAt: "2026-08-22T00:00:00Z" },
+      { id: "mid1", createdAt: "2026-08-10T00:00:00Z" },
+      { id: "mid2", createdAt: "2026-08-05T00:00:00Z" },
+      { id: "none2" },
+    ];
+    expect(recentProjects(items).map((p) => p.id)).toEqual(["new", "mid1", "mid2", "old"]);
+  });
+
+  it("limit 可控；不改写原数组（纯函数）", () => {
+    const input = [
+      { id: "a", createdAt: "2026-08-02T00:00:00Z" },
+      { id: "b", createdAt: "2026-08-01T00:00:00Z" },
+      { id: "c", createdAt: "2026-08-03T00:00:00Z" },
+    ];
+    expect(recentProjects(input, 2).map((p) => p.id)).toEqual(["c", "a"]);
+    expect(input.map((p) => p.id)).toEqual(["a", "b", "c"]);
   });
 });
 
