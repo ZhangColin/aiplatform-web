@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  buildCloseBugInput,
   buildCreateTaskCommand,
   buildFirstRoundPayload,
   buildRetestPayload,
   bugStatusTone,
   byCreatedAtDesc,
+  countOpenBugs,
   isRetestTask,
   narrowSubmittedPayload,
   normalizeAccount,
@@ -269,6 +271,34 @@ describe("载荷构造（ID 转换收口）", () => {
       content: "按清单",
       assigneeAccountId: 42,
     });
+  });
+});
+
+describe("关闭 / 派发修复载荷构造（issue #38）", () => {
+  it("关闭：bugId string → int64 路径参 + reason 去空格 body", () => {
+    expect(buildCloseBugInput("8800", "  误报，产品本就如此  ")).toEqual({
+      bugId: 8800,
+      command: { reason: "误报，产品本就如此" },
+    });
+  });
+
+  it("派发修复：可派发态 = 待修复（OPEN）Bug 计数", () => {
+    const bugs = [
+      normalizeBug({ bugId: "8800", status: 2, statusName: "已修复" }),
+      normalizeBug({ bugId: "8801", status: 3, statusName: "复测通过" }),
+    ];
+    expect(countOpenBugs(bugs)).toBe(0);
+
+    const withOpen = [
+      ...bugs,
+      normalizeBug({ bugId: "8802", status: 1, statusName: "待修复" }),
+      normalizeBug({ bugId: "8803", status: 1, statusName: "待修复" }),
+    ];
+    expect(countOpenBugs(withOpen)).toBe(2);
+  });
+
+  it("空列表：无待修复可派发", () => {
+    expect(countOpenBugs([])).toBe(0);
   });
 });
 

@@ -20,6 +20,7 @@ export type AccountResponse = components["schemas"]["AccountResponse"];
 export type CreateTaskCommand = components["schemas"]["CreateTaskCommand"];
 export type SubmitTaskCommand = components["schemas"]["SubmitTaskCommand"];
 export type RejectTaskCommand = components["schemas"]["RejectTaskCommand"];
+export type CloseBugCommand = components["schemas"]["CloseBugCommand"];
 
 // ── 枚举码（唯一散点，消费侧只拿 label/tone）────────────────────────────────
 
@@ -254,6 +255,15 @@ export function bugStatusTone(status: number): StatusTone {
   }
 }
 
+/**
+ * 待修复（OPEN）Bug 数——「派发修复」按钮的计数与可派发态来源（>0 即可派发）。
+ * dispatch-fixes 是幂等手动端点（后端只派 OPEN ∧ 无修复 run 引用，in-flight 空转），
+ * 前端只做存在性。
+ */
+export function countOpenBugs(bugs: Bug[]): number {
+  return bugs.filter((bug) => bug.status === BUG_STATUS.OPEN).length;
+}
+
 /** 提交形状判别（spec §2.3/§2.7）：详情 bugs[] 非空 = 复测，否则首轮。 */
 export function isRetestTask(bugs: Bug[]): boolean {
   return bugs.length > 0;
@@ -359,4 +369,15 @@ export function buildCreateTaskCommand(
     content: content.trim(),
     assigneeAccountId: Number(assigneeAccountId),
   };
+}
+
+/**
+ * 关闭 Bug（issue #38，spec 0003 §2.7）完整入参：bugId string → int64（路径参，
+ * 与响应侧 string 口径不对称，Number() 收口于此）+ reason 去空格（body 载荷）。
+ */
+export function buildCloseBugInput(
+  bugId: string,
+  reason: string,
+): { bugId: number; command: CloseBugCommand } {
+  return { bugId: Number(bugId), command: { reason: reason.trim() } };
 }

@@ -4,6 +4,7 @@ import { api } from "@/lib/api/client";
 import { queryKeys } from "@/lib/api/keys";
 import { useSseFallbackPolling } from "@/lib/sse/provider";
 import {
+  buildCloseBugInput,
   normalizeBug,
   normalizeTask,
   normalizeTaskCard,
@@ -30,6 +31,12 @@ import {
 function invalidateTasksAndTodos(queryClient: ReturnType<typeof useQueryClient>) {
   void queryClient.invalidateQueries({ queryKey: queryKeys.tasks.all });
   void queryClient.invalidateQueries({ queryKey: queryKeys.todos.all });
+}
+
+/** 任务/待办 + 项目域：期推进（stage-changed）与开发完成门 gate.ready 依赖项目详情重拉。 */
+function invalidateTasksTodosAndProjects(queryClient: ReturnType<typeof useQueryClient>) {
+  invalidateTasksAndTodos(queryClient);
+  void queryClient.invalidateQueries({ queryKey: queryKeys.projects.all });
 }
 
 // ── OPC 侧 ──────────────────────────────────────────────────────────────────
@@ -103,10 +110,7 @@ export function useCreateTask(projectId: string) {
   return useMutation({
     mutationFn: (command: CreateTaskCommand) =>
       api.post<TaskResponse>(`/projects/${projectId}/tasks`, command),
-    onSuccess: () => {
-      invalidateTasksAndTodos(queryClient);
-      void queryClient.invalidateQueries({ queryKey: queryKeys.projects.all });
-    },
+    onSuccess: () => invalidateTasksTodosAndProjects(queryClient),
   });
 }
 
@@ -149,5 +153,37 @@ export function useProjectBugs(projectId: string | undefined) {
         .then((items) => (items ?? []).map(normalizeBug)),
     enabled: projectId !== undefined,
     refetchInterval: fallbackPolling,
+  });
+}
+
+/**
+ * 关闭 Bug（issue #38）：OPEN/FIXED → VERIFIED + closed_reason（reason 必填，
+ * 表单侧空值拦截后才发；VERIFIED 终态再关 409 TASK_002 由后端守卫）。关掉最后一个
+ * 未关闭 Bug 会推进开发完成确认门（gate.ready 后端驱动），故连带失效 projects 域。
+ */
+export function useCloseBug(projectId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ bugId, reason }: { bugId: string; reason: string }) => {
+      const input = buildCloseBugInput(bugId, reason);
+      return api.post<BugResponse>(
+        `/projects/${projectId}/bugs/${input.bugId}/close`,
+        input.command,
+      );
+    },
+    onSuccess: () => invalidateTasksTodosAndProjects(queryClient),
+  });
+}
+
+/**
+ * 派发修复（issue #38）：幂等手动、无体。触发后待修复 Bug 逐条进修复链（后端派
+ * 开发智能体、agent 流走 SSE），开发完成门随修复收口解锁（gate.ready 后端驱动）——
+ * 故连带失效 projects 域重拉 gate。
+ */
+export function useDispatchFixes(projectId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => api.post<void>(`/projects/${projectId}/bugs/dispatch-fixes`),
+    onSuccess: () => invalidateTasksTodosAndProjects(queryClient),
   });
 }
