@@ -21,19 +21,22 @@ import { Spinner } from "@/components/ui/spinner";
  * 消息流（spec 0001 §4.1，issue #40）：自上而下渲染 streams store 的 run 分段
  * （系统胶囊 / 用户右泡 / agent 段落 / 工具 chip / 思考折叠 / patch 摘要 / 知识
  * 命中卡）。开发平台对话模式与需求端顾问对话共用同一流——差异（下任务 vs 补充
- * 需求输入、门卡文案）由场景层经 `footer` / `empty` 插槽注入，本组件只读 store
- * 不写业务文案。
+ * 需求输入、门卡文案、问答卡挂法）由场景层经 `footer` / `empty` / `waitSlot`
+ * 插槽注入，本组件只读 store 不写业务文案。
  */
 export function MessageFeed({
   run,
   footer,
   empty,
+  waitSlot,
 }: {
   run: AgentRun | undefined;
   /** 嵌流底容器位（HITL 卡 / 门卡并列，spec 0001 §4.1），由场景层注入。 */
   footer?: ReactNode;
   /** 无 run 时的空态引导；缺省 = 开发平台口径。 */
   empty?: ReactNode;
+  /** wait 分段插槽（issue #52）：琥珀胶囊下注入场景内容（需求端挂问答卡变体）；间距由插槽内容自理。 */
+  waitSlot?: (waitId: string) => ReactNode;
 }) {
   const bottomRef = useRef<HTMLDivElement>(null);
   const segmentCount = run?.segments.length ?? 0;
@@ -71,7 +74,7 @@ export function MessageFeed({
       ) : null}
 
       {run.segments.map((segment) => (
-        <SegmentView key={segment.id} segment={segment} />
+        <SegmentView key={segment.id} segment={segment} waitSlot={waitSlot} />
       ))}
 
       {footer}
@@ -81,7 +84,13 @@ export function MessageFeed({
   );
 }
 
-function SegmentView({ segment }: { segment: AgentStreamSegment }) {
+function SegmentView({
+  segment,
+  waitSlot,
+}: {
+  segment: AgentStreamSegment;
+  waitSlot?: (waitId: string) => ReactNode;
+}) {
   switch (segment.kind) {
     case "role":
       return (
@@ -111,6 +120,7 @@ function SegmentView({ segment }: { segment: AgentStreamSegment }) {
           <SystemCapsule className="border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-400">
             <CircleAlert className="size-3" /> 等待你的处理 · {segment.summary}
           </SystemCapsule>
+          {waitSlot ? waitSlot(segment.waitId) : null}
         </div>
       );
     case "wait-settled":

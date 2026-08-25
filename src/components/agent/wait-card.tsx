@@ -45,6 +45,9 @@ import { cn } from "@/lib/utils";
  * permission 布尔 / deferred 转任务）。审批卡带「终止任务」逃生口（动作待后端
  * 终止端点 aiplatform-server#38，UI 就位、降级为提示）。卡底常驻「转任务」入口
  * 把等待点交给 OPC 测试。settle 成功后经 `onSettled` 通知父层收卡。
+ *
+ * 需求端变体（issue #52，spec 0002 §4 访谈循环）：`variant="advisor"` 恒走问答
+ * 体，裁掉审批体与「转任务」——权限等待点不出现在需求端（挂载层亦过滤，双保险）。
  */
 
 export function WaitCard({
@@ -52,15 +55,19 @@ export function WaitCard({
   wait,
   onSettled,
   highlight,
+  variant = "dev",
 }: {
   projectId: string;
   wait: Wait;
   onSettled?: (waitId: string) => void;
   /** 深链定位：命中 waitId 时加 ring 高亮（父层滚动到此卡）。 */
   highlight?: boolean;
+  /** 场景变体：dev = 全量（问答/审批分派 + 转任务）；advisor = 需求端问答体（裁审批体与转任务）。 */
+  variant?: "dev" | "advisor";
 }) {
   const kindLabel = waitKindLabel(wait.kind);
   const time = formatRelativeTime(wait.raisedAt);
+  const questionOnly = variant === "advisor";
 
   return (
     <Card
@@ -72,19 +79,29 @@ export function WaitCard({
           <Badge variant="secondary" className={cn("h-5", badgeToneClass("amber"))}>
             {kindLabel}
           </Badge>
-          {wait.runId && <span className="font-mono">{wait.runId}</span>}
+          {/* runId 是开发平台口径的技术标识，需求端用户不见（spec 0002 §5）。 */}
+          {!questionOnly && wait.runId && <span className="font-mono">{wait.runId}</span>}
           {time && <span className="ml-auto shrink-0">{time}</span>}
         </div>
         {wait.summary && <CardTitle className="text-sm font-medium">{wait.summary}</CardTitle>}
       </CardHeader>
       <CardContent className="space-y-3">
-        {isQuestionWait(wait) ? (
-          <QuestionCardBody projectId={projectId} wait={wait} onSettled={onSettled} />
+        {questionOnly || isQuestionWait(wait) ? (
+          <QuestionCardBody
+            projectId={projectId}
+            wait={wait}
+            onSettled={onSettled}
+            questionOnly={questionOnly}
+          />
         ) : (
           <PermissionCardBody projectId={projectId} wait={wait} onSettled={onSettled} />
         )}
-        <Separator />
-        <DeferredAction projectId={projectId} wait={wait} onSettled={onSettled} />
+        {!questionOnly && (
+          <>
+            <Separator />
+            <DeferredAction projectId={projectId} wait={wait} onSettled={onSettled} />
+          </>
+        )}
       </CardContent>
     </Card>
   );
@@ -96,10 +113,13 @@ function QuestionCardBody({
   projectId,
   wait,
   onSettled,
+  questionOnly,
 }: {
   projectId: string;
   wait: Wait;
   onSettled?: (waitId: string) => void;
+  /** advisor 变体：空题兜底走用户话术（spec 0002 §5 用户侧禁技术词）。 */
+  questionOnly: boolean;
 }) {
   const settle = useSettleWait(projectId);
   const { questions } = narrowQuestionBody(wait.body);
@@ -107,7 +127,11 @@ function QuestionCardBody({
   const [customs, setCustoms] = useState<Record<number, string>>({});
 
   if (questions.length === 0) {
-    return <p className="text-xs text-muted-foreground">等待点无可答内容（引擎载荷未含问题）</p>;
+    return (
+      <p className="text-xs text-muted-foreground">
+        {questionOnly ? "这条提问的内容没能加载出来，请联系顾问" : "等待点无可答内容（引擎载荷未含问题）"}
+      </p>
+    );
   }
 
   const toggle = (qi: number, label: string, multiple: boolean) =>

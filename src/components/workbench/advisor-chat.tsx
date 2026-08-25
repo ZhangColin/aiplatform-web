@@ -3,13 +3,16 @@
 import { useRef } from "react";
 
 import { buildTaskCommand } from "@/lib/agent/task-command";
+import { WaitCard } from "@/components/agent/wait-card";
 import { GateCard, type GateCardCopy } from "@/components/main-chain/gate-card";
 import { userGateCopy, type UserGateCopy } from "@/lib/main-chain/gate-copy";
+import { isQuestionWait, type Wait } from "@/lib/agent/wait";
 import {
   latestProjectRun,
   useAgentStreamsStore,
 } from "@/lib/store/agent-streams";
 import { useProjectJourney } from "@/hooks/use-project";
+import { useProjectWaits } from "@/hooks/use-waits";
 
 import { ScrollArea } from "@/components/ui/scroll-area";
 
@@ -22,7 +25,10 @@ import { useScrollFocusOnce } from "./scroll-focus";
  * 顾问对话（spec 0002 §4，issue #43）：需求端单模式 Agent 区——顾问消息流 + 门卡
  * 嵌流底（三扇门禁词口径，验收门走专门验收动作）+ 底部补充需求输入。消息流复用
  * 开发平台同一读口（streams store），差异只在下任务 vs 补充需求输入、门卡文案。
- * 深链聚焦（issue #49，同 ChatMode「只滚一次」语义）：wait → 流内等待胶囊
+ * 问答卡（issue #52 访谈循环）：PENDING 问答等待点在流内 wait 分段处挂需求端
+ * 变体卡（问答体可作答，裁审批体与转任务）；无对应分段的跨会话遗留（刷新后流
+ * 不在）流底兜底挂卡，作答后卡随 waits 重查消解、SSE wait-settled 链路不动。
+ * 深链聚焦（issue #49，同 ChatMode「只滚一次」语义）：wait → 问答卡 / 等待胶囊
  * （`data-wait-id`）、gate → 流底门卡（`data-focus-gate`）。
  */
 
@@ -55,11 +61,36 @@ export function AdvisorChat({
   const run = useAgentStreamsStore((s) => latestProjectRun(s, projectId));
   const { data: detail, current } = useProjectJourney(projectId);
   const gateCopy = userGateCopy(current?.gateLabel);
+  // PENDING 问答等待点（跨会话口径，useProjectWaits 只回待处理）：权限等待点不
+  // 出现在需求端（顾问只发问答），过滤即双保险。
+  const waits = useProjectWaits(projectId);
+  const questionWaits = (waits.data ?? []).filter(isQuestionWait);
 
-  // 深链聚焦「只滚一次」（useScrollFocusOnce，与对话模式共用）：等待胶囊在流内、
-  // 门卡在流底，随 run 分段 / 详情就绪自然挂载。
+  // 深链聚焦「只滚一次」（useScrollFocusOnce，与对话模式共用）：问答卡在流内
+  // 分段位 / 流底，waits 未到（isPending）不尝试。
   const feedRef = useRef<HTMLDivElement>(null);
-  useScrollFocusOnce(focus, feedRef);
+  useScrollFocusOnce(focus, feedRef, { enabled: !waits.isPending });
+
+  // wait 分段位挂卡：琥珀胶囊保留为流内提示（票面要求），卡紧随其下；作答成功
+  // → waits 失效重查 → 卡随 PENDING 消失，胶囊与 wait-settled 分段留存。
+  const waitSlot = (waitId: string) => {
+    const wait = questionWaits.find((w) => w.waitId === waitId);
+    if (!wait) return null;
+    return (
+      <div className="mt-3">
+        <AdvisorWaitCard projectId={projectId} wait={wait} focus={focus} />
+      </div>
+    );
+  };
+
+  // 流底兜底：PENDING 问答在当前流内无对应分段（跨会话遗留 / 刷新后流不在）→
+  // 挂流底（与门卡并列），待办深链仍可达。
+  const segmentWaitIds = new Set(
+    (run?.segments ?? [])
+      .filter((segment) => segment.kind === "wait")
+      .map((segment) => segment.waitId),
+  );
+  const footerWaits = questionWaits.filter((wait) => !segmentWaitIds.has(wait.waitId));
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -78,18 +109,32 @@ export function AdvisorChat({
                 </p>
               </>
             }
+            waitSlot={waitSlot}
             footer={
-              // 双源判定：`detail.gate`（后端当前段确认门）+ `userGateCopy`（用户侧门名
-              // 映射）。开发平台侧门（如「开发完成」）在用户视角折叠（spec 0002 §5 质检
-              // 折叠），无用户门名即不嵌门卡——与开发平台右栏/流底的决策门有意分叉。
-              detail?.gate && gateCopy ? (
-                <div data-focus-gate={focus?.kind === "gate" ? "true" : undefined}>
-                  <GateCard
-                    projectId={projectId}
-                    stageLabel={gateCopy.label}
-                    gate={detail.gate}
-                    copy={advisorGateCardCopy(gateCopy)}
-                  />
+              footerWaits.length > 0 || (detail?.gate && gateCopy) ? (
+                <div className="space-y-3">
+                  {footerWaits.map((wait) => (
+                    <AdvisorWaitCard
+                      key={wait.waitId}
+                      projectId={projectId}
+                      wait={wait}
+                      focus={focus}
+                    />
+                  ))}
+                  {detail?.gate && gateCopy ? (
+                    // 双源判定：`detail.gate`（后端当前段确认门）+ `userGateCopy`（用户侧
+                    // 门名映射）。开发平台侧门（如「开发完成」）在用户视角折叠（spec 0002
+                    // §5 质检折叠），无用户门名即不嵌门卡——与开发平台右栏/流底的决策门
+                    // 有意分叉。
+                    <div data-focus-gate={focus?.kind === "gate" ? "true" : undefined}>
+                      <GateCard
+                        projectId={projectId}
+                        stageLabel={gateCopy.label}
+                        gate={detail.gate}
+                        copy={advisorGateCardCopy(gateCopy)}
+                      />
+                    </div>
+                  ) : null}
                 </div>
               ) : null
             }
@@ -105,5 +150,25 @@ export function AdvisorChat({
         />
       </div>
     </div>
+  );
+}
+
+/** 需求端问答卡（issue #52）：WaitCard advisor 变体（裁审批体与转任务），深链命中 waitId 加 ring。 */
+function AdvisorWaitCard({
+  projectId,
+  wait,
+  focus,
+}: {
+  projectId: string;
+  wait: Wait;
+  focus?: ChatFocus;
+}) {
+  return (
+    <WaitCard
+      projectId={projectId}
+      wait={wait}
+      variant="advisor"
+      highlight={focus?.kind === "wait" && focus.waitId === wait.waitId}
+    />
   );
 }
