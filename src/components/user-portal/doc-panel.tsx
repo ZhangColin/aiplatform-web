@@ -43,6 +43,7 @@ export function DocPanel({ projectId }: { projectId: string }) {
                 <Button
                   variant="secondary"
                   size="sm"
+                  nativeButton={false}
                   render={
                     <a
                       href={`/api/projects/${projectId}/source-package`}

@@ -91,6 +91,7 @@ export function WorkbenchView({
             <Button
               variant="ghost"
               size="sm"
+              nativeButton={false}
               render={<Link href={variant === "dev" ? "/dev" : "/projects"} />}
             >
               返回项目列表

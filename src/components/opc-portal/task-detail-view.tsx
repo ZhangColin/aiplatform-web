@@ -39,7 +39,7 @@ export function TaskDetailView({ taskId }: { taskId: string }) {
             <Button variant="outline" size="sm" onClick={() => void detail.refetch()}>
               重试
             </Button>
-            <Button variant="ghost" size="sm" render={<Link href="/opc" />}>
+            <Button variant="ghost" size="sm" nativeButton={false} render={<Link href="/opc" />}>
               返回我的任务
             </Button>
           </div>
@@ -57,6 +57,7 @@ export function TaskDetailView({ taskId }: { taskId: string }) {
           variant="ghost"
           size="icon-sm"
           aria-label="返回我的任务"
+          nativeButton={false}
           render={<Link href="/opc" />}
         >
           <ArrowLeft />
