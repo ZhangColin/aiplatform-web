@@ -39,7 +39,7 @@ describe("journey · 段 ↔ 步映射（第 i 段 ↔ 第 i 步）", () => {
 
   it("三扇门只挂用户侧门（BA/DEMO/ACCEPT 段）；开发段门（DEV）折叠不展示", () => {
     const journey = mapStagesToJourney(deriveStageProgress(sixStages(), "BA"));
-    expect(journey[0].gateLabel).toBe("确认需求清单");
+    expect(journey[0].gateLabel).toBe("确认 PRD");
     expect(journey[1].gateLabel).toBe("确认原型");
     expect(journey[4].gateLabel).toBe("验收");
     expect(journey[2].gateLabel).toBeUndefined(); // DEV 段有 gateActor 但非用户侧门

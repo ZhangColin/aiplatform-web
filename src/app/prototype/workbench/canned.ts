@@ -60,16 +60,16 @@ export const FEED: FeedEvent[] = [
   },
   {
     kind: "text",
-    text: "我先看了一下现有页面结构和路由，预约表单会挂在 /booking 下，复用官网的头部与主题色。接下来读取需求纪要确认字段清单。",
+    text: "我先看了一下现有页面结构和路由，预约表单会挂在 /booking 下，复用官网的头部与主题色。接下来读取 PRD 确认字段清单。",
   },
   {
     kind: "tool",
-    tool: { name: "read", arg: "docs/需求纪要-0712.md", status: "done" },
+    tool: { name: "read", arg: "docs/PRD-0712.md", status: "done" },
   },
   {
     kind: "reasoning",
     reasoning:
-      "纪要里字段：宠物名、品种、体重、预约日期时段、主人手机号。手机号校验用轻量正则即可，不必引第三方库。日期时段控件现有组件库有现成的，但要确认可禁用过去日期……表单提交走 /api/booking，后端接口文档还没发，先用约定字段写好 client。",
+      "PRD 里字段：宠物名、品种、体重、预约日期时段、主人手机号。手机号校验用轻量正则即可，不必引第三方库。日期时段控件现有组件库有现成的，但要确认可禁用过去日期……表单提交走 /api/booking，后端接口文档还没发，先用约定字段写好 client。",
   },
   {
     kind: "knowledge",
@@ -77,7 +77,7 @@ export const FEED: FeedEvent[] = [
       count: 2,
       items: [
         {
-          source: "PRD · 宠物寄养需求纪要",
+          source: "PRD · 宠物寄养需求",
           project: "宠物寄养小程序（上单）",
           chunk: "……预约时段需按门店营业时间过滤，节假日不约；手机号必填，验证码后期再上……",
         },

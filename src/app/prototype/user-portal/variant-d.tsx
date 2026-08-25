@@ -567,7 +567,7 @@ function WorkspaceColumn({
           <article className="mx-auto max-w-2xl space-y-5 p-6 text-sm leading-relaxed">
             <header className="space-y-1 border-b pb-3">
               <h2 className="text-lg font-semibold">
-                {project.step >= 5 ? "交付说明" : "需求纪要"}
+                {project.step >= 5 ? "交付说明" : "PRD"}
               </h2>
               <p className="text-xs text-muted-foreground">
                 {project.step >= 5
@@ -608,7 +608,7 @@ function WorkspaceColumn({
                   ))}
                 </ul>
                 <p className="pt-2 text-xs text-muted-foreground">
-                  清单会在「对话」里等你确认后才生效；改动随时说，会记入纪要。
+                  PRD 会在「对话」里等你确认后才生效；改动随时说，会记入 PRD。
                 </p>
               </div>
             )}

@@ -29,8 +29,8 @@ export const GATES: Record<
   { label: string; waiting: string; approve: string; reject: string }
 > = {
   requirement: {
-    label: "确认需求清单",
-    waiting: "需求清单已整理好，等你确认",
+    label: "确认 PRD",
+    waiting: "PRD 已整理好，等你确认",
     approve: "确认无误，开始做原型",
     reject: "有补充 / 不对的地方",
   },
@@ -132,7 +132,7 @@ const BOOKING_QUESTIONS: QuestionCard = {
   ],
 }
 
-// —— 需求清单（需求确认门展示用）——
+// —— PRD（需求确认门展示用）——
 export const REQUIREMENT_ITEMS = [
   "宠物主人可在线填写预约（宠物信息、联系方式、日期时段）",
   "手机号必填并校验格式",
@@ -182,7 +182,7 @@ const initialProjects: DemoProject[] = [
     gate: "requirement",
     log: [
       { t: "8 月 16 日", text: "和顾问聊完需求" },
-      { t: "8 月 18 日", text: "需求清单整理好了，等你确认" },
+      { t: "8 月 18 日", text: "PRD 整理好了，等你确认" },
     ],
     ideas: [],
   },
@@ -194,7 +194,7 @@ const initialProjects: DemoProject[] = [
     step: 1,
     gate: "demo",
     log: [
-      { t: "8 月 12 日", text: "需求清单已确认" },
+      { t: "8 月 12 日", text: "PRD 已确认" },
       { t: "8 月 19 日", text: "可点击的原型做好了，等你打开看看" },
     ],
     ideas: [],
@@ -283,14 +283,14 @@ export function useDemoProjects() {
     { t: "刚刚", text },
   ]
 
-  /** 问答卡提交：问题清空，顾问去整理需求清单 */
+  /** 问答卡提交：问题清空，顾问去整理 PRD */
   const answer = React.useCallback(
     (id: string) =>
       patch(id, (p) => ({
         ...p,
         question: undefined,
         gate: "requirement",
-        log: log(p, "回答已提交，顾问正在整理需求清单……"),
+        log: log(p, "回答已提交，顾问正在整理 PRD……"),
       })),
     [patch]
   )
@@ -302,7 +302,7 @@ export function useDemoProjects() {
         const step = Math.min(5, p.step + 1)
         const text =
           p.gate === "requirement"
-            ? "你确认了需求清单，团队开始做原型"
+            ? "你确认了 PRD，团队开始做原型"
             : p.gate === "demo"
               ? "你确认了原型，团队开始制作系统"
               : "你验收通过，源码包和使用说明已交付 🎉"
@@ -326,7 +326,7 @@ export function useDemoProjects() {
         log: log(
           p,
           p.gate === "requirement"
-            ? `你对需求清单提了补充：「${reason}」，顾问会据此修改`
+            ? `你对 PRD 提了补充：「${reason}」，顾问会据此修改`
             : p.gate === "demo"
               ? `你要求修改原型：「${reason}」，团队会改好后再次请你确认`
               : `你反馈了问题：「${reason}」，团队会修复后再次请你验收`

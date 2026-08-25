@@ -55,7 +55,7 @@ import {
 
 // 步骤间的门界标（用户侧三扇 + 开发团队自查一处）
 const BOUNDARIES: Record<number, { label: string; you?: boolean }> = {
-  0: { label: "确认需求清单", you: true },
+  0: { label: "确认 PRD", you: true },
   1: { label: "确认原型", you: true },
   3: { label: "团队自查", you: false },
   4: { label: "验收", you: true },

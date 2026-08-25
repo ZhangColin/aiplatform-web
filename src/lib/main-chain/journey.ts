@@ -11,11 +11,12 @@ import type { StageProgress, StageStatus } from "./stages";
 
 /**
  * 旅程六步（spec 0002 §5 定稿文案）。`gate` = 该步对应段的用户侧门名（三扇门：
- * 确认需求清单 / 确认原型 / 验收）——只挂用户拍板的门；开发侧的「开发完成」门
- * 在用户视角折叠为「质检中 → 验收」之间，不单列（对应段即使带 gateActor 也不映射）。
+ * 确认 PRD / 确认原型 / 验收，第一扇门 2026-08-25 更名，PRD 用词放开）——只挂
+ * 用户拍板的门；开发侧的「开发完成」门在用户视角折叠为「质检中 → 验收」之间，
+ * 不单列（对应段即使带 gateActor 也不映射）。
  */
 export const JOURNEY_STEPS = [
-  { key: "chat", label: "聊需求", hint: "顾问陪你把想做的事聊清楚", gate: "确认需求清单" },
+  { key: "chat", label: "聊需求", hint: "顾问陪你把想做的事聊清楚", gate: "确认 PRD" },
   { key: "prototype", label: "看原型", hint: "先看可点击的原型，确认长相", gate: "确认原型" },
   { key: "build", label: "制作中", hint: "团队按确认的需求制作系统" },
   { key: "qa", label: "质检中", hint: "质检团队逐项检查系统" },

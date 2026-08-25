@@ -448,7 +448,7 @@ export function WorkspacePanel({
       <TabsContent value="docs" className="min-h-0 flex-1 p-4">
         <div className="space-y-1.5 text-sm">
           {[
-            ["需求纪要-0712.md", "需求梳理 · 产物"],
+            ["PRD-0712.md", "需求梳理 · 产物"],
             ["PRD · 宠物医院预约官网.pdf", "需求梳理 · 产物"],
             ["demo-原型链接.txt", "Demo · 产物"],
             ["Bug-清单-T03.csv", "测试 · 交付物"],

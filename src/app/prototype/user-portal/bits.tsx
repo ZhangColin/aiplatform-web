@@ -218,7 +218,7 @@ export function GateBody({
         {gate === "requirement" && (
           <div className="space-y-1.5 rounded-lg border p-3">
             <p className="text-xs font-medium text-muted-foreground">
-              顾问整理的需求清单
+              顾问整理的 PRD
             </p>
             {REQUIREMENT_ITEMS.map((item) => (
               <p key={item} className="flex gap-2 text-sm leading-relaxed">

@@ -3,16 +3,16 @@
  * gateLabel）→ 用户侧卡片文案。禁词红线（不出现「门 / 阶段 / 智能体」等）由本
  * 映射集中守住，组件不另写文案；非用户拍板门（无门名）返回 null 兜底。
  *
- * 门名来自 journey.ts 的 `JOURNEY_STEPS[].gate`（确认需求清单 / 确认原型 / 验收），
- * 是主链唯一领域模型在用户侧的关注点呈现；此处不硬编码段键名，只做门名 → 文案。
- * `USER_GATES` 键型从 `JOURNEY_STEPS` 的 gate 字段推导——journey.ts 改门名时本表
- * 漏键 / 多键即 typecheck 红，防两处文案漂移。
+ * 门名来自 journey.ts 的 `JOURNEY_STEPS[].gate`（确认 PRD / 确认原型 / 验收，
+ * 2026-08-25 修订），是主链唯一领域模型在用户侧的关注点呈现；此处不硬编码段
+ * 键名，只做门名 → 文案。`USER_GATES` 键型从 `JOURNEY_STEPS` 的 gate 字段推导
+ * ——journey.ts 改门名时本表漏键 / 多键即 typecheck 红，防两处文案漂移。
  */
 
 import { JOURNEY_STEPS } from "./journey";
 
 export type UserGateCopy = {
-  /** 门名（卡片副标题「需要你拍板 · 确认需求清单」）。 */
+  /** 门名（卡片副标题「需要你拍板 · 确认 PRD」）。 */
   label: string;
   /** 等待语（卡片主标题）。 */
   waiting: string;
@@ -26,9 +26,9 @@ export type UserGateCopy = {
 type UserGateName = Extract<(typeof JOURNEY_STEPS)[number], { gate: string }>["gate"];
 
 const USER_GATES: Record<UserGateName, UserGateCopy> = {
-  确认需求清单: {
-    label: "确认需求清单",
-    waiting: "需求清单已整理好，等你确认",
+  "确认 PRD": {
+    label: "确认 PRD",
+    waiting: "PRD 已整理好，等你确认",
     approve: "确认无误，开始做原型",
     reject: "有补充 / 不对的地方",
   },
