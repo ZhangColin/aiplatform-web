@@ -62,13 +62,17 @@ export function todoTypeMeta(type: string): TodoTypeMeta {
 /** opc 任务型（refId=taskId）→ 任务详情；其余 dev 型 → 工作台深链。 */
 const OPC_TASK_TYPES: ReadonlySet<string> = new Set(["NEW_TASK", "TASK_REJECTED"]);
 
+/** 需求端「需要你」口径（issue #49，spec 0002 §3.1 修订）：问答待答 + 门待拍板。 */
+const ATTENTION_TYPES: ReadonlySet<string> = new Set(["AGENT_WAIT", "GATE_PENDING"]);
+
 /**
  * 点击去向（spec 0003 §3，issue #44 深链落定）：opc 两型 → `/opc/tasks/{refId}`
  * （refId=taskId）；dev 四型 → 开发平台工作台对应功能点——
  * AGENT_WAIT → 对话模式定位等待点（`?wait=`）、GATE_PENDING → 门卡（`?focus=gate`）、
  * TASK_SUBMITTED / RETEST_READY → 任务面板（`?focus=tasks`）。锚点缺失返回 null 不导航。
+ * base = 工作台路由前缀，开发平台缺省；需求端「需要你」行传 `/projects`（issue #49）。
  */
-export function todoHref(todo: TodoItem): string | null {
+export function todoHref(todo: TodoItem, base = "/dev/projects"): string | null {
   if (OPC_TASK_TYPES.has(todo.type)) {
     return todo.refId ? `/opc/tasks/${todo.refId}` : null;
   }
@@ -76,14 +80,49 @@ export function todoHref(todo: TodoItem): string | null {
   switch (todo.type) {
     case "AGENT_WAIT":
       return todo.refId
-        ? buildWorkbenchDeepLink({ kind: "wait", waitId: todo.refId }, todo.projectId)
-        : `/dev/projects/${todo.projectId}`;
+        ? buildWorkbenchDeepLink({ kind: "wait", waitId: todo.refId }, todo.projectId, base)
+        : `${base}/${todo.projectId}`;
     case "GATE_PENDING":
-      return buildWorkbenchDeepLink({ kind: "gate" }, todo.projectId);
+      return buildWorkbenchDeepLink({ kind: "gate" }, todo.projectId, base);
     case "TASK_SUBMITTED":
     case "RETEST_READY":
-      return buildWorkbenchDeepLink({ kind: "tasks" }, todo.projectId);
+      return buildWorkbenchDeepLink({ kind: "tasks" }, todo.projectId, base);
     default:
-      return `/dev/projects/${todo.projectId}`;
+      return `${base}/${todo.projectId}`;
   }
+}
+
+/**
+ * 「需要你」行文案（需求端禁词红线，spec 0002 §5）：type 级用户侧措辞，不透传
+ * 后端 todo title——AGENT_WAIT 口径的「智能体」等词不得见于需求端用户文案。
+ */
+const ATTENTION_LABELS: Record<string, string> = {
+  AGENT_WAIT: "需要你：顾问在等你答复",
+  GATE_PENDING: "需要你：有一件事等你拍板",
+};
+
+/** 需求端「需要你」行数据（issue #49）：用户侧文案 + 需求端工作台深链。 */
+export type ProjectAttention = {
+  label: string;
+  href: string;
+};
+
+/**
+ * 项目 → 「需要你」行数据（spec 0002 §3.1 修订，issue #49）：首页「最近的项目」
+ * 卡与后续需求端卡片共用的聚合口径——AGENT_WAIT（问答待答）/ GATE_PENDING（门
+ * 待拍板）两型按项目去重，输入新→旧（后端契约）每项目取最新一条；深链复用
+ * todoHref 落需求端工作台（`/projects/{id}`，AGENT_WAIT → 等待点、GATE_PENDING
+ * → 门卡）。任务型（TASK_SUBMITTED / RETEST_READY）是开发平台口径，不进需求端
+ * 提醒。
+ */
+export function attentionByProject(todos: TodoItem[]): Map<string, ProjectAttention> {
+  const map = new Map<string, ProjectAttention>();
+  for (const todo of todos) {
+    if (!ATTENTION_TYPES.has(todo.type) || !todo.projectId || map.has(todo.projectId)) continue;
+    map.set(todo.projectId, {
+      label: ATTENTION_LABELS[todo.type] ?? "需要你：有需要你处理的事",
+      href: todoHref(todo, "/projects") ?? `/projects/${todo.projectId}`,
+    });
+  }
+  return map;
 }

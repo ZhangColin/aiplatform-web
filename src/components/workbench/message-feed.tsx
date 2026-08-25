@@ -106,9 +106,12 @@ function SegmentView({ segment }: { segment: AgentStreamSegment }) {
       return <PatchSummary {...segmentPatch(segment.data)} />;
     case "wait":
       return (
-        <SystemCapsule className="border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-400">
-          <CircleAlert className="size-3" /> 等待你的处理 · {segment.summary}
-        </SystemCapsule>
+        // data-wait-id：需求端顾问对话深链定位锚（issue #49）
+        <div data-wait-id={segment.waitId}>
+          <SystemCapsule className="border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-400">
+            <CircleAlert className="size-3" /> 等待你的处理 · {segment.summary}
+          </SystemCapsule>
+        </div>
       );
     case "wait-settled":
       return <SystemCapsule>等待点已处理 · {segment.outcome}</SystemCapsule>;

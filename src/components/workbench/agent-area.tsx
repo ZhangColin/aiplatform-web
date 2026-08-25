@@ -28,14 +28,14 @@ export function AgentArea({
 }: {
   variant: AgentAreaVariant;
   projectId: string;
-  /** 深链聚焦（仅 dev 对话模式消费，issue #44）。 */
+  /** 深链聚焦（对话区消费：dev 对话模式 issue #44、顾问对话 issue #49）。 */
   focus?: ChatFocus;
 }) {
   return (
     <div className="flex h-full min-h-0 flex-col">
       <StageRejectionBanner projectId={projectId} className="mx-2 mt-2 shrink-0" />
       {variant === "advisor" ? (
-        <AdvisorChat projectId={projectId} />
+        <AdvisorChat projectId={projectId} focus={focus} />
       ) : (
         <DevAgentTabs projectId={projectId} focus={focus} />
       )}

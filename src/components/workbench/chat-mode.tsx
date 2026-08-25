@@ -24,6 +24,7 @@ import { Spinner } from "@/components/ui/spinner";
 
 import { MessageFeed } from "./message-feed";
 import { PromptComposer } from "./prompt-composer";
+import { useScrollFocusOnce } from "./scroll-focus";
 
 /** 对话模式深链聚焦（issue #44）：定位等待点 / 门卡。 */
 export type ChatFocus = { kind: "wait"; waitId: string } | { kind: "gate" };
@@ -42,24 +43,9 @@ export function ChatMode({ projectId, focus }: { projectId: string; focus?: Chat
   const { data: detail } = useProjectJourney(projectId);
   const waits = useProjectWaits(projectId);
   const footerRef = useRef<HTMLDivElement>(null);
-  // focus 归一为原始字符串 key；滚成一次后用 ref 记录，避免依赖 focus 对象 /
-  // waits.data 的引用稳定性——15s 轮询重渲染不再反复回中（「只滚一次」语义）。
-  const focusKey =
-    focus?.kind === "wait" ? `wait:${focus.waitId}` : focus?.kind === "gate" ? "gate" : null;
-  const scrolledKey = useRef<string | null>(null);
-
-  useEffect(() => {
-    if (!focusKey || waits.isPending) return;
-    if (scrolledKey.current === focusKey) return;
-    const selector =
-      focus?.kind === "wait"
-        ? `[data-wait-id="${CSS.escape(focus.waitId)}"]`
-        : '[data-focus-gate="true"]';
-    const el = footerRef.current?.querySelector(selector);
-    if (!el) return; // 目标卡尚未挂载（数据未到），留待下次数据变更再试
-    scrolledKey.current = focusKey;
-    el.scrollIntoView({ block: "center", behavior: "smooth" });
-  }, [focusKey, focus, waits.isPending, waits.data]);
+  // 深链聚焦「只滚一次」（useScrollFocusOnce，与顾问对话共用）：等待卡在 footer，
+  // 数据未到（isPending）不尝试。
+  useScrollFocusOnce(focus, footerRef, { enabled: !waits.isPending });
 
   const gate = detail?.gate ?? null;
   const footer = (

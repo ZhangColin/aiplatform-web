@@ -13,16 +13,23 @@ export type WorkbenchDeepLink =
   | { kind: "gate" }
   | { kind: "tasks" };
 
-/** 深链 → href（query 参数编码统一在此，避免各调用点手拼）。 */
-export function buildWorkbenchDeepLink(link: WorkbenchDeepLink, projectId: string): string {
-  const base = `/dev/projects/${projectId}`;
+/**
+ * 深链 → href（query 参数编码统一在此，避免各调用点手拼）。base = 工作台路由前
+ * 缀：开发平台 `/dev/projects`（缺省，issue #44），需求端 `/projects`（issue #49）。
+ */
+export function buildWorkbenchDeepLink(
+  link: WorkbenchDeepLink,
+  projectId: string,
+  base = "/dev/projects",
+): string {
+  const path = `${base}/${projectId}`;
   switch (link.kind) {
     case "wait":
-      return `${base}?wait=${encodeURIComponent(link.waitId)}`;
+      return `${path}?wait=${encodeURIComponent(link.waitId)}`;
     case "gate":
-      return `${base}?focus=gate`;
+      return `${path}?focus=gate`;
     case "tasks":
-      return `${base}?focus=tasks`;
+      return `${path}?focus=tasks`;
   }
 }
 
@@ -34,4 +41,19 @@ export function parseWorkbenchDeepLink(params: URLSearchParams): WorkbenchDeepLi
   if (focus === "gate") return { kind: "gate" };
   if (focus === "tasks") return { kind: "tasks" };
   return null;
+}
+
+/**
+ * 服务端页消费口（issue #49）：Next `searchParams` record（值可 `string[]`）→ 深链
+ * 目标。重复键取首值，与浏览器 URL 单值语义一致。
+ */
+export function parseWorkbenchDeepLinkFromSearchParams(
+  params: Record<string, string | string[] | undefined>,
+): WorkbenchDeepLink | null {
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    const first = Array.isArray(value) ? value[0] : value;
+    if (first !== undefined) query.set(key, first);
+  }
+  return parseWorkbenchDeepLink(query);
 }

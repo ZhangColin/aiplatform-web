@@ -43,10 +43,13 @@ export type PortalNavItem = {
   href: string;
 };
 
+/** 场景菜单分组：label 可省（需求端两项无分组标签，issue #49）。 */
+export type PortalNavGroup = { label?: string; items: PortalNavItem[] };
+
 export type PortalSidebarProps = {
   /** 当前门户名（切换器标注当前项）。 */
   portal: string;
-  groups: { label: string; items: PortalNavItem[] }[];
+  groups: PortalNavGroup[];
 };
 
 /** v1 三门户（CONTEXT「门户」）：切换 = 菜单 + 落地页一起换（spec 0003 §1），href 即各门户落地页。 */
@@ -107,8 +110,8 @@ export function PortalSidebar({ portal, groups }: PortalSidebarProps) {
       <SidebarContent>
         {groups.map((group) =>
           group.items.length === 0 ? null : (
-            <SidebarGroup key={group.label}>
-              <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
+            <SidebarGroup key={group.label ?? group.items[0]?.key ?? "group"}>
+              {group.label ? <SidebarGroupLabel>{group.label}</SidebarGroupLabel> : null}
               <SidebarGroupContent>
                 <SidebarMenu>
                   {group.items.map((item) => (
