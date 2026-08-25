@@ -10,7 +10,7 @@ import {
   ResizablePanel,
   ResizablePanelGroup,
 } from "@/components/ui/resizable";
-import { SidebarInset, SidebarTrigger } from "@/components/ui/sidebar";
+import { SidebarInset } from "@/components/ui/sidebar";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { formatElapsed } from "@/lib/utils/time";
 
@@ -21,7 +21,7 @@ import { formatElapsed } from "@/lib/utils/time";
  * 由场景层插槽决定，本组件只给结构与右栏开关状态。
  */
 export type WorkbenchShellProps = {
-  /** 顶栏内容（SidebarTrigger 之后：项目名 / 阶段徽章 / 面包屑）。 */
+  /** 顶栏内容：项目名 / 阶段徽章 / 面包屑（收起归品牌行，issue #50，无 Trigger）。 */
   header: React.ReactNode;
   /** 顶栏运行状态（ml-auto 处）：LIVE 脉冲 + 计时 + 终止。 */
   running: React.ReactNode;
@@ -57,7 +57,6 @@ export function WorkbenchShell({
   return (
     <SidebarInset className="h-svh min-h-0 flex-col">
       <header className="flex h-12 shrink-0 items-center gap-2 border-b px-3">
-        <SidebarTrigger className="size-7" />
         {header}
         <div className="ml-auto flex shrink-0 items-center gap-1">{running}</div>
       </header>

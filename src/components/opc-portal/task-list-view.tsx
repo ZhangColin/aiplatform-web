@@ -7,7 +7,6 @@ import { PortalContent } from "@/components/layout/portal-sidebar";
 import { TaskStatusBadge } from "@/components/tasks/task-badges";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { SidebarTrigger } from "@/components/ui/sidebar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useMyTasks } from "@/hooks/use-tasks";
 import { errorText } from "@/lib/api/api-error";
@@ -27,9 +26,8 @@ export function TaskListView() {
   return (
     <PortalContent>
       <div className="mx-auto max-w-5xl p-6">
-        {/* 非工作台页页头（spec 0001 §2）：Trigger + 标题 + 说明 */}
+        {/* 非工作台页页头（spec 0001 §2）：标题 + 说明（收起归品牌行，issue #50） */}
         <header className="mb-5 flex items-center gap-2">
-          <SidebarTrigger className="size-7" />
           <div>
             <h1 className="text-lg font-semibold">我的任务</h1>
             <p className="text-xs text-muted-foreground">分配给你的测试任务，新的在前</p>

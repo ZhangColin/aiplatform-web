@@ -7,7 +7,6 @@ import { PortalContent } from "@/components/layout/portal-sidebar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { SidebarTrigger } from "@/components/ui/sidebar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useTodoList } from "@/hooks/use-todos";
 import { errorText } from "@/lib/api/api-error";
@@ -36,9 +35,8 @@ export function TodoListView({ view, title, description, emptyText }: TodoListVi
   return (
     <PortalContent>
       <div className="mx-auto max-w-3xl p-6">
-        {/* 非工作台页页头（spec 0001 §2）：Trigger + 标题 + 说明 */}
+        {/* 非工作台页页头（spec 0001 §2）：标题 + 说明（收起归品牌行，issue #50） */}
         <header className="mb-5 flex items-center gap-2">
-          <SidebarTrigger className="size-7" />
           <div>
             <h1 className="text-lg font-semibold">{title}</h1>
             {description && <p className="text-xs text-muted-foreground">{description}</p>}

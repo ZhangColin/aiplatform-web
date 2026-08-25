@@ -5,7 +5,6 @@ import { useState, type ReactNode } from "react";
 import { PortalContent } from "@/components/layout/portal-sidebar";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import { SidebarTrigger } from "@/components/ui/sidebar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useProjectList } from "@/hooks/use-projects";
@@ -50,9 +49,8 @@ export function ProjectListView({
   return (
     <PortalContent>
       <div className="mx-auto max-w-5xl p-6">
-        {/* 非工作台页页头（spec 0001 §2）：Trigger + 标题 + 说明 */}
+        {/* 非工作台页页头（spec 0001 §2）：标题 + 说明（收起归品牌行，issue #50） */}
         <header className="mb-5 flex items-center gap-2">
-          <SidebarTrigger className="size-7" />
           <div>
             <h1 className="text-lg font-semibold">{title}</h1>
             <p className="text-xs text-muted-foreground">{description}</p>

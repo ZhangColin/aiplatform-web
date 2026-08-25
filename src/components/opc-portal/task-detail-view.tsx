@@ -8,7 +8,7 @@ import { TaskStatusBadge } from "@/components/tasks/task-badges";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { SidebarInset, SidebarTrigger } from "@/components/ui/sidebar";
+import { SidebarInset } from "@/components/ui/sidebar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useTaskDetail } from "@/hooks/use-tasks";
 import { errorText } from "@/lib/api/api-error";
@@ -30,9 +30,6 @@ export function TaskDetailView({ taskId }: { taskId: string }) {
   if (detail.isError) {
     return (
       <SidebarInset className="flex h-svh min-h-0 flex-col">
-        <header className="flex h-12 shrink-0 items-center gap-2 border-b px-3">
-          <SidebarTrigger className="size-7" />
-        </header>
         <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 text-sm text-muted-foreground">
           <p>{errorText(detail.error, "任务加载失败")}</p>
           <div className="flex gap-2">
@@ -50,9 +47,8 @@ export function TaskDetailView({ taskId }: { taskId: string }) {
 
   return (
     <SidebarInset className="flex h-svh min-h-0 flex-col">
-      {/* 页头（spec 0001 §2 标准页）：Trigger + 返回 + 任务标题 + 状态徽章 */}
+      {/* 页头（spec 0001 §2 标准页）：返回 + 任务标题 + 状态徽章（收起归品牌行，issue #50） */}
       <header className="flex h-12 shrink-0 items-center gap-2 border-b px-3">
-        <SidebarTrigger className="size-7" />
         <Button
           variant="ghost"
           size="icon-sm"

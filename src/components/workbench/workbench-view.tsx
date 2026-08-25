@@ -12,7 +12,7 @@ import { WorkbenchRightPanel } from "@/components/user-portal/right-panel";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { SidebarInset, SidebarTrigger } from "@/components/ui/sidebar";
+import { SidebarInset } from "@/components/ui/sidebar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useProjectJourney } from "@/hooks/use-project";
 import { errorText } from "@/lib/api/api-error";
@@ -79,9 +79,6 @@ export function WorkbenchView({
   if (isError) {
     return (
       <SidebarInset className="flex h-svh min-h-0 flex-col">
-        <header className="flex h-12 shrink-0 items-center gap-2 border-b px-3">
-          <SidebarTrigger className="size-7" />
-        </header>
         <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 text-sm text-muted-foreground">
           <p>{errorText(error, "项目加载失败")}</p>
           <div className="flex gap-2">

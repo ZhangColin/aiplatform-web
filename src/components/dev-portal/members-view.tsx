@@ -3,7 +3,6 @@
 import { PortalContent } from "@/components/layout/portal-sidebar";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
-import { SidebarTrigger } from "@/components/ui/sidebar";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Table,
@@ -28,9 +27,8 @@ export function MembersView() {
   return (
     <PortalContent>
       <div className="mx-auto max-w-3xl p-6">
-        {/* 非工作台页页头（spec 0001 §2）：Trigger + 标题 + 说明 */}
+        {/* 非工作台页页头（spec 0001 §2）：标题 + 说明（收起归品牌行，issue #50） */}
         <header className="mb-5 flex items-center gap-2">
-          <SidebarTrigger className="size-7" />
           <div>
             <h1 className="text-lg font-semibold">成员</h1>
             <p className="text-xs text-muted-foreground">平台账号，按建档顺序</p>

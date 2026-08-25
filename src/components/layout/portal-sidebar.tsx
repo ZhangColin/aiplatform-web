@@ -1,11 +1,13 @@
 "use client";
 
+import { PanelLeftIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 
 import { ModeToggle } from "@/components/mode-toggle";
 import { UserMenu } from "@/components/user-menu";
+import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -25,6 +27,7 @@ import {
   SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
+  useSidebar,
 } from "@/components/ui/sidebar";
 import { cn } from "@/lib/utils";
 
@@ -32,6 +35,8 @@ import { cn } from "@/lib/utils";
  * 主 Layout 的通用层实现（spec 0002 §1，同构参考 prototype/shared/shell.tsx）：
  * sidebar 框架（品牌位 + 门户切换 + 分组菜单 + footer）归通用层，菜单内容
  * （groups）归场景层配置。active 态由路由推导，href 项渲染为 Link。
+ * 收起交互归品牌行（issue #50）：展开态品牌行 = 门户切换 dropdown + 右侧收起
+ * 按钮；收起态 = 图标条，点 Logo 或空白处展开（不弹切换菜单）。
  */
 
 export type PortalNavItem = {
@@ -78,32 +83,74 @@ function useActiveKey(groups: PortalSidebarProps["groups"]) {
 
 export function PortalSidebar({ portal, groups }: PortalSidebarProps) {
   const activeKey = useActiveKey(groups);
+  // 收起态判定补 !isMobile：mobile 走 Sheet 始终按展开态渲染（切换菜单可用），
+  // 图标条语义只在桌面 collapsible="icon" 生效。
+  const { state, isMobile, setOpen, toggleSidebar } = useSidebar();
+  const collapsed = state === "collapsed" && !isMobile;
+
   return (
     <Sidebar collapsible="icon">
-      <SidebarHeader>
+      {/* 图标条空白处 = 展开（issue #50）：垫在导航之下的整条按钮，点导航图标
+          仍导航（菜单项均为定位元素，绘制在其上），点空白落到此层展开。裸
+          <button> 同 ui/sidebar 的 SidebarRail 先例——不可见命中层无设计系统
+          观感可取，Button 的 hover/focus 样式整条泛光反是干扰。 */}
+      <button
+        type="button"
+        aria-label="展开菜单"
+        tabIndex={-1}
+        onClick={() => setOpen(true)}
+        className="absolute inset-0 hidden cursor-pointer group-data-[collapsible=icon]:block"
+      />
+      {/* 品牌/脚手在空白展开层之上（z-10），自身按钮不被其盖住 */}
+      <SidebarHeader className="relative z-10">
         <SidebarMenu>
           <SidebarMenuItem>
-            <DropdownMenu>
-              <DropdownMenuTrigger render={<SidebarMenuButton size="lg" className="gap-2" />}>
-                <span className="flex size-6 shrink-0 items-center justify-center rounded-md bg-primary text-xs font-bold text-primary-foreground">
-                  AI
-                </span>
-                <span className="text-sm font-semibold">AI 开发平台</span>
-                <span className="ml-auto text-[10px] text-muted-foreground">{portal} ▾</span>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="start">
-                {PORTALS.map((item) => (
-                  <DropdownMenuItem
-                    key={item.name}
-                    disabled={item.name === portal}
-                    render={item.name === portal ? undefined : <Link href={item.href} />}
+            {collapsed ? (
+              // 收起态品牌位 = 展开（issue #50：点 Logo 展开，不弹门户切换菜单）
+              <SidebarMenuButton
+                size="lg"
+                tooltip="展开菜单"
+                aria-label="展开菜单"
+                onClick={() => setOpen(true)}
+              >
+                <BrandMark />
+                <BrandName />
+              </SidebarMenuButton>
+            ) : (
+              // 展开态品牌位 = 门户切换 dropdown + 品牌行右侧收起按钮（issue #50）
+              <div className="flex w-full items-center gap-1">
+                <DropdownMenu>
+                  <DropdownMenuTrigger
+                    render={<SidebarMenuButton size="lg" className="min-w-0 flex-1 gap-2" />}
                   >
-                    {item.name}
-                    {item.name === portal ? "（当前）" : ""}
-                  </DropdownMenuItem>
-                ))}
-              </DropdownMenuContent>
-            </DropdownMenu>
+                    <BrandMark />
+                    <BrandName className="truncate" />
+                    <span className="ml-auto text-[10px] text-muted-foreground">{portal} ▾</span>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="start">
+                    {PORTALS.map((item) => (
+                      <DropdownMenuItem
+                        key={item.name}
+                        disabled={item.name === portal}
+                        render={item.name === portal ? undefined : <Link href={item.href} />}
+                      >
+                        {item.name}
+                        {item.name === portal ? "（当前）" : ""}
+                      </DropdownMenuItem>
+                    ))}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label="收起菜单"
+                  onClick={toggleSidebar}
+                  className="shrink-0 text-muted-foreground"
+                >
+                  <PanelLeftIcon />
+                </Button>
+              </div>
+            )}
           </SidebarMenuItem>
         </SidebarMenu>
       </SidebarHeader>
@@ -123,7 +170,7 @@ export function PortalSidebar({ portal, groups }: PortalSidebarProps) {
           ),
         )}
       </SidebarContent>
-      <SidebarFooter>
+      <SidebarFooter className="relative z-10">
         <SidebarMenu>
           <SidebarMenuItem>
             {/* 两个独立触发器（UserMenu/ModeToggle 各自是按钮），不能裹进
@@ -137,6 +184,20 @@ export function PortalSidebar({ portal, groups }: PortalSidebarProps) {
       </SidebarFooter>
     </Sidebar>
   );
+}
+
+/** 品牌位 Logo（展开/收起两分支共用；收起态文字被 collapsible=icon 样式裁掉）。 */
+function BrandMark() {
+  return (
+    <span className="flex size-6 shrink-0 items-center justify-center rounded-md bg-primary text-xs font-bold text-primary-foreground">
+      AI
+    </span>
+  );
+}
+
+/** 品牌名（两分支共用；展开分支补 truncate）。 */
+function BrandName({ className }: { className?: string }) {
+  return <span className={cn("text-sm font-semibold", className)}>AI 开发平台</span>;
 }
 
 function SidebarNavItem({ item, active }: { item: PortalNavItem; active: boolean }) {
@@ -160,7 +221,8 @@ function SidebarNavItem({ item, active }: { item: PortalNavItem; active: boolean
   );
 }
 
-/** 非工作台页同壳（spec 0001 §2）：页头（Trigger + 标题）由各页自带。 */
+/** 非工作台页同壳（spec 0001 §2）：页头（标题 + 说明）由各页自带，无 Trigger
+ *  （收起/展开归品牌行，issue #50）。 */
 export function PortalContent({ children }: { children: ReactNode }) {
   return (
     <SidebarInset className="h-svh min-h-0 flex-col">
