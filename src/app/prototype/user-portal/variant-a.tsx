@@ -93,8 +93,7 @@ function Home({
   const [text, setText] = React.useState("")
 
   const start = (wish: string) => {
-    const name = wish.length > 12 ? wish.slice(0, 12) + "…" : wish
-    onOpen(demo.create(name, wish))
+    onOpen(demo.create(wish, wish))
   }
 
   return (

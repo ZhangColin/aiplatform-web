@@ -48,7 +48,7 @@ export const queryKeys = {
   accounts: {
     all: ["accounts"] as const,
   },
-  /** 引擎能力矩阵（创建项目下拉源，issue #39）。 */
+  /** 引擎能力矩阵（消费方 = 后台引擎配置页 #56；创建表单 #51 起不再选引擎）。 */
   agentEngines: ["agent-engines"] as const,
   /** 待办（issue #21）：SSE wait-raised / wait-settled / stage-changed 的失效目标。 */
   todos: {

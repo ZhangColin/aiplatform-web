@@ -226,8 +226,7 @@ function StartWizard({
   const canNext = step === 0 ? wish.trim().length >= 5 : step === 1 ? !!who : !!when
 
   const finish = () => {
-    const name = wish.trim().length > 12 ? wish.trim().slice(0, 12) + "…" : wish.trim()
-    onCreated(demo.create(name, `${wish.trim()}（给${who}用，${when}）`))
+    onCreated(demo.create(wish.trim(), `${wish.trim()}（给${who}用，${when}）`))
     setStep(0)
     setWish("")
     setWho("")
