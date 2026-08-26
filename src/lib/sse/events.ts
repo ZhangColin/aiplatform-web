@@ -58,7 +58,12 @@ export type NotificationEvent =
     }
   | { type: "preview-ready"; payload: { projectId: string; url: string } }
   | { type: "workspace-destroyed"; payload: { projectId: string } }
-  | { type: "task-updated"; payload: { projectId: string; taskId: string; status: string } };
+  | { type: "task-updated"; payload: { projectId: string; taskId: string; status: string } }
+  | {
+      /** 工作区文档产物写出/修订落定（#54）；v1 唯一写入方 = BA 的 savePrd。 */
+      type: "document-updated";
+      payload: { projectId: string; documentType: string };
+    };
 
 const NOTIFICATION_TYPES: ReadonlySet<string> = new Set([
   "workspace-created",
@@ -66,6 +71,7 @@ const NOTIFICATION_TYPES: ReadonlySet<string> = new Set([
   "preview-ready",
   "workspace-destroyed",
   "task-updated",
+  "document-updated",
 ] satisfies Array<NotificationEvent["type"]>);
 
 /** 通道一为封闭集合：名册外 type → null（桥按 miss 忽略）。 */

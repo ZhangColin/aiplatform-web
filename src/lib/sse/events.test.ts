@@ -60,6 +60,22 @@ describe("asNotificationEvent", () => {
     );
     expect(asNotificationEvent(env!)).toBeNull();
   });
+
+  it("document-updated 按正本收窄（payload {projectId, documentType}，#54）", () => {
+    // 期望值来自正本「通道一」document-updated 示例行（aiplatform-server #41）
+    const env = parseSseEnvelope(
+      JSON.stringify({
+        type: "document-updated",
+        payload: { projectId: "a1b2c3d4", documentType: "PRD" },
+        ts: "2026-08-26T02:15:33.123Z",
+      }),
+    );
+
+    expect(asNotificationEvent(env!)).toMatchObject({
+      type: "document-updated",
+      payload: { projectId: "a1b2c3d4", documentType: "PRD" },
+    });
+  });
 });
 
 describe("agent 流收窄", () => {

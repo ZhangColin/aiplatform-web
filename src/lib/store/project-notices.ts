@@ -19,6 +19,8 @@ export type ProjectNotice = {
   rejection?: StageRejectionNotice;
   /** preview-ready 置位；用户点「点击刷新」即确认清除（重挂 iframe 不自动）。 */
   previewUpdate?: boolean;
+  /** document-updated 置位（#54）；对话区提示胶囊，用户点胶囊即确认清除。 */
+  documentUpdate?: boolean;
 };
 
 export type ProjectNoticesState = {
@@ -31,6 +33,8 @@ export type ProjectNoticesState = {
   clearRejection: (projectId: string) => void;
   markPreviewUpdate: (projectId: string) => void;
   ackPreviewUpdate: (projectId: string) => void;
+  markDocumentUpdate: (projectId: string) => void;
+  ackDocumentUpdate: (projectId: string) => void;
 };
 
 /** 项目数软上限：瞬时展示态，留足最近浏览的项目即可。 */
@@ -60,6 +64,7 @@ function withProject(
   if (
     next.rejection === undefined &&
     next.previewUpdate === undefined &&
+    next.documentUpdate === undefined &&
     projectId in state.notices
   ) {
     // 变回空通知：连同键与序位一起撤掉，store 不留空壳
@@ -81,5 +86,11 @@ export const useProjectNoticesStore = create<ProjectNoticesState>((set) => ({
   ackPreviewUpdate: (projectId) =>
     withProject(set, projectId, (n) =>
       n.previewUpdate === undefined ? n : { ...n, previewUpdate: undefined },
+    ),
+  markDocumentUpdate: (projectId) =>
+    withProject(set, projectId, (n) => (n.documentUpdate ? n : { ...n, documentUpdate: true })),
+  ackDocumentUpdate: (projectId) =>
+    withProject(set, projectId, (n) =>
+      n.documentUpdate === undefined ? n : { ...n, documentUpdate: undefined },
     ),
 }));

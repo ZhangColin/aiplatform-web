@@ -85,6 +85,23 @@ describe("bridge · 通知 → invalidate", () => {
     });
   });
 
+  it("document-updated → 文档域失效（PRD 重拉链，#54）；projects 域不动", async () => {
+    const documents = observeActiveQuery(queryClient, queryKeys.documents.all);
+    const projects = observeActiveQuery(queryClient, queryKeys.projects.all);
+    teardowns.push(documents.unsubscribe, projects.unsubscribe);
+    await documents.waitForSettled();
+    await projects.waitForSettled();
+
+    dispatchNotificationEvent(
+      queryClient,
+      notificationEvent("document-updated", { projectId: "p1", documentType: "PRD" }),
+    );
+
+    await vi.waitFor(() => expect(documents.fetchCount()).toBe(2));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(projects.fetchCount()).toBe(1);
+  });
+
   it("preview-ready → tasks 域连带失效（OPC 卡片/详情的 previewUrl 点亮链，#22）", async () => {
     const tasks = observeActiveQuery(queryClient, queryKeys.tasks.all);
     const projects = observeActiveQuery(queryClient, queryKeys.projects.all);
@@ -199,6 +216,14 @@ describe("bridge · 通知 → invalidate", () => {
       notificationEvent("preview-ready", { projectId: "p1", url: "http://p1.localhost:4040" }),
     );
     expect(useProjectNoticesStore.getState().notices["p1"].previewUpdate).toBe(true);
+  });
+
+  it("document-updated → 置「PRD 有更新」位（对话区提示胶囊的信号源，#54）", () => {
+    dispatchNotificationEvent(
+      queryClient,
+      notificationEvent("document-updated", { projectId: "p1", documentType: "PRD" }),
+    );
+    expect(useProjectNoticesStore.getState().notices["p1"].documentUpdate).toBe(true);
   });
 
   it("白名单外事件（workspace-created 等）→ 不写 store", () => {

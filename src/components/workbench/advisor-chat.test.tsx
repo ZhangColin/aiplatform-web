@@ -31,6 +31,24 @@ vi.mock("@/lib/store/agent-streams", async (importOriginal) => {
   };
 });
 
+/** document-updated 提示胶囊（issue #54）：同样 SSR 读初始态，mock notices 读口。 */
+type NoticesSeedState = {
+  notices: Record<string, { documentUpdate?: boolean }>;
+  ackDocumentUpdate: () => void;
+};
+const noticesSeed = vi.hoisted(() => ({
+  state: { notices: {}, ackDocumentUpdate: () => {} } as NoticesSeedState,
+}));
+
+vi.mock("@/lib/store/project-notices", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/store/project-notices")>();
+  return {
+    ...actual,
+    useProjectNoticesStore: <T,>(selector: (state: NoticesSeedState) => T): T =>
+      selector(noticesSeed.state),
+  };
+});
+
 function render(waits: Wait[], focus?: ChatFocus) {
   const qc = new QueryClient();
   qc.setQueryData(queryKeys.projects.waits("p1"), waits);
@@ -82,6 +100,7 @@ const runWithWaitSegment: AgentRun = {
 describe("AdvisorChat · 问答卡挂载（issue #52）", () => {
   beforeEach(() => {
     seed.state = { runs: { r1: runWithWaitSegment }, order: ["r1"] };
+    noticesSeed.state = { notices: {}, ackDocumentUpdate: () => {} };
   });
 
   it("wait 分段处挂可交互问答卡：胶囊在、卡体紧随其后（分段位非流底）", () => {
@@ -128,5 +147,33 @@ describe("AdvisorChat · 问答卡挂载（issue #52）", () => {
   it("深链高亮：focus 命中 waitId → 卡加 ring", () => {
     const html = render([questionWait], { kind: "wait", waitId: "w1" });
     expect(html).toContain("ring-primary");
+  });
+});
+
+describe("AdvisorChat · PRD 更新提示胶囊（issue #54）", () => {
+  beforeEach(() => {
+    seed.state = { runs: {}, order: [] };
+    noticesSeed.state = { notices: {}, ackDocumentUpdate: () => {} };
+  });
+
+  it("documentUpdate 置位 → 输入条上方出现提示胶囊", () => {
+    noticesSeed.state = { notices: { p1: { documentUpdate: true } }, ackDocumentUpdate: () => {} };
+    const html = render([]);
+    expect(html).toContain("PRD 有更新");
+    expect(html).toContain("文档");
+  });
+
+  it("未置位 → 不渲染胶囊", () => {
+    const html = render([]);
+    expect(html).not.toContain("PRD 有更新");
+  });
+
+  it("别的项目的置位不串台：按 projectId 键控", () => {
+    noticesSeed.state = {
+      notices: { p2: { documentUpdate: true } },
+      ackDocumentUpdate: () => {},
+    };
+    const html = render([]);
+    expect(html).not.toContain("PRD 有更新");
   });
 });

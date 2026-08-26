@@ -15,6 +15,8 @@ import { useProjectJourney } from "@/hooks/use-project";
 import { useProjectWaits } from "@/hooks/use-waits";
 
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { Button } from "@/components/ui/button";
+import { useProjectNoticesStore } from "@/lib/store/project-notices";
 
 import type { ChatFocus } from "./chat-mode";
 import { MessageFeed } from "./message-feed";
@@ -30,6 +32,9 @@ import { useScrollFocusOnce } from "./scroll-focus";
  * 不在）流底兜底挂卡，作答后卡随 waits 重查消解、SSE wait-settled 链路不动。
  * 深链聚焦（issue #49，同 ChatMode「只滚一次」语义）：wait → 问答卡 / 等待胶囊
  * （`data-wait-id`）、gate → 流底门卡（`data-focus-gate`）。
+ * PRD 更新提示胶囊（issue #54）：`document-updated` SSE 置位（桥写入
+ * project-notices），输入条上方提示「文档」页有新版；点击即确认清除，文档内容
+ * 由失效重拉自动更新（失效为主，ADR 0003）。
  */
 
 /** 用户侧门卡文案（禁词红线，spec 0002 §5）：门名 → GateCard copy 的翻译收口。 */
@@ -60,6 +65,8 @@ export function AdvisorChat({
 }) {
   const run = useAgentStreamsStore((s) => latestProjectRun(s, projectId));
   const { data: detail, current } = useProjectJourney(projectId);
+  const prdUpdated = useProjectNoticesStore((s) => s.notices[projectId]?.documentUpdate === true);
+  const ackPrdUpdate = useProjectNoticesStore((s) => s.ackDocumentUpdate);
   const gateCopy = userGateCopy(current?.gateLabel);
   // PENDING 问答等待点（跨会话口径，useProjectWaits 只回待处理）：权限等待点不
   // 出现在需求端（顾问只发问答），过滤即双保险。
@@ -141,6 +148,19 @@ export function AdvisorChat({
           />
         </ScrollArea>
       </div>
+      {prdUpdated ? (
+        // 提示胶囊贴输入条上方（不随流滚动）；点击 = 知道了
+        <div className="flex shrink-0 justify-center border-t bg-background px-3 pt-2">
+          <Button
+            size="sm"
+            variant="secondary"
+            className="text-amber-600"
+            onClick={() => ackPrdUpdate(projectId)}
+          >
+            PRD 有更新 · 去「文档」页看看
+          </Button>
+        </div>
+      ) : null}
       <div className="border-t bg-background p-3">
         <PromptComposer
           projectId={projectId}

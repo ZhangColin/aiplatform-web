@@ -50,6 +50,15 @@ export const queryKeys = {
   },
   /** 引擎能力矩阵（消费方 = 后台引擎配置页 #56；创建表单 #51 起不再选引擎）。 */
   agentEngines: ["agent-engines"] as const,
+  /**
+   * 工作文档产物域：`document-updated` SSE 的失效目标（名册「失效文档域」口径，
+   * #54）；v1 唯一成员 = PRD，与 projects 域分立免整域重拉。
+   */
+  documents: {
+    all: ["documents"] as const,
+    /** 当前版 PRD（markdown + updatedAt；未产出 404 PRJ_015 在 hook 归一为 null）。 */
+    prd: (id: string) => ["documents", "prd", id] as const,
+  },
   /** 待办（issue #21）：SSE wait-raised / wait-settled / stage-changed 的失效目标。 */
   todos: {
     all: ["todos"] as const,

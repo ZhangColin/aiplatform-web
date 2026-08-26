@@ -32,6 +32,8 @@ const NOTIFICATION_INVALIDATIONS = {
   "preview-ready": [queryKeys.projects.all, queryKeys.tasks.all],
   "workspace-destroyed": [queryKeys.projects.all],
   "task-updated": [queryKeys.tasks.all, queryKeys.projects.all, queryKeys.todos.all],
+  // 工作文档产物重拉（#54）：PRD 内容与更新时间只在本域，projects 域不动
+  "document-updated": [queryKeys.documents.all],
 } as const satisfies Record<NotificationEvent["type"], readonly (readonly unknown[])[]>;
 
 /**
@@ -84,6 +86,11 @@ const NOTIFICATION_PAYLOAD_WRITERS: Partial<
   "preview-ready": (event) => {
     if (event.type !== "preview-ready") return;
     useProjectNoticesStore.getState().markPreviewUpdate(event.payload.projectId);
+  },
+  // PRD 写出/修订落定（#54）：「有更新」信号 REST 重查拿不到，置位驱动对话区胶囊
+  "document-updated": (event) => {
+    if (event.type !== "document-updated") return;
+    useProjectNoticesStore.getState().markDocumentUpdate(event.payload.projectId);
   },
 };
 
