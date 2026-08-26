@@ -99,7 +99,8 @@ export function GateCard({
     event.preventDefault();
     if (!trimmed) return;
     reject.mutate(
-      { reason: trimmed },
+      // requirementChange 缺省 false（纯意见不惊动 BA）；需求变更标记 UI 随回流票落
+      { reason: trimmed, requirementChange: false },
       {
         onSuccess: () => {
           setReason("");

@@ -4,6 +4,35 @@
  */
 
 export interface paths {
+    "/api/admin/engine-config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 当前生效引擎（后台）
+         * @description 平台当前生效的开发智能体引擎名。从未配置时返回注册表缺省 opencode，
+         *     不报错。可切换的合法值全量见 `GET /api/agent-engines`（能力矩阵），
+         *     本值即矩阵中的当前项。生效口径 = 新项目生效、存量不迁：切换只影响
+         *     此后创建的项目，存量项目固化其创建时的引擎。
+         */
+        get: operations["current"];
+        /**
+         * 切换生效引擎（后台）
+         * @description engine 必填，须 ∈ `GET /api/agent-engines` 注册表，非法值 400 AGT_009。
+         *     即时生效（读库不缓存），持久化重启不丢。只影响此后创建的项目——
+         *     存量项目固化其创建时的引擎跑完，任务下发走项目记录，不受切换影响。
+         */
+        put: operations["switchEngine"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/logout": {
         parameters: {
             query?: never;
@@ -105,8 +134,9 @@ export interface paths {
          * 下发任务
          * @description runId 平台生成并随响应返回（该运行全部 agent 流事件携带）。异步：立即返回，
          *     过程事件经 `GET /api/agent-events` 透传。systemPrompt/modelId 是入参（适配层
-         *     零角色概念）；sessionId 非空 = 复用既有会话续跑；engine 缺省 opencode
-         *     （可选值见 `GET /api/agent-engines`）。
+         *     零角色概念）；sessionId 非空 = 复用既有会话续跑；engine 缺省 = 后台全局
+         *     配置的生效引擎（`GET /api/admin/engine-config`，未配置时 opencode；
+         *     可选值见 `GET /api/agent-engines`）。
          */
         post: operations["dispatch"];
         delete?: never;
@@ -269,8 +299,8 @@ export interface paths {
         get: operations["list"];
         put?: never;
         /**
-         * 建项目（对话建项目：建即自动跑 BA 需求梳理）
-         * @description 选引擎（缺省 opencode）→ dev 工作区 + 专属 pg/redis 就绪 → 第 1 期（BA 段 OPEN）。响应携带自动 BA 运行 runId（挂 /api/agent-events?runId= 的锚）。SSE：workspace-created → stage-changed(BA) → agent 流事件
+         * 建项目（一句话创建：建即自动跑 BA 需求梳理）
+         * @description #39 创建精简：只传 requirement（可空 = 缺省开场提示）。项目名由 LLM 异步生成——响应即返（名称 = 占位「未命名项目」），取名后台完成后详情/列表自然见新名（禁截取派生，失败保占位经改名端点可改）；类型单模板服务端缺省；引擎 = 后台全局配置的生效引擎（/api/admin/engine-config，未配置时 opencode）创建时固化。dev 工作区 + 专属 pg/redis 就绪 → 第 1 期（BA 段 OPEN）。响应携带自动 BA 运行 runId（挂 /api/agent-events?runId= 的锚）。SSE：workspace-created → stage-changed(BA) → agent 流事件
          */
         post: operations["create_1"];
         delete?: never;
@@ -353,8 +383,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * 门驳回（一律停留当前阶段）
-         * @description reason 必填（驳回反馈是前端展示与纪要来源）。驳回不迁移阶段——验收驳回停留验收段，开发平台照常下修复任务，用户再验收（A3 §3）；留痕落 prj_confirmations（decision=驳回）。SSE：stage-changed(rejected=true, reason)
+         * 门驳回（一律停留当前阶段；G1/G2 驳回自动回流）
+         * @description reason 必填（驳回反馈是前端展示与纪要来源）。驳回不迁移阶段——验收驳回停留验收段，开发平台照常下修复任务，用户再验收（A3 §3）；留痕落 prj_confirmations（decision=驳回）。驳回回流（#50/#46）：需求确认（G1）驳回自动回流 BA 续访谈；Demo 确认（G2）驳回自动起 DEMO 修正 run（意见注入续 Demo 会话，预览后用户再确认）。requirementChange=true（G2 表单显式标记，缺省 false）时意见同时回流 BA 修订 PRD（document-updated 可观测，Demo 修正以新 PRD 为准）；不带标记不触发任何 BA 活动。SSE：stage-changed(rejected=true, reason)
          */
         post: operations["reject_1"];
         delete?: never;
@@ -374,7 +404,7 @@ export interface paths {
         put?: never;
         /**
          * 门通过（推进；验收门通过即收口）
-         * @description 无体——拍板即全部事实（approve 也留痕 prj_confirmations，含 accountId）。门禁 = 引擎计数（每门 taskCount≥1，验收门=0）∧ 业务谓词（开发完成确认 = 无未关闭 Bug），不足 409 PRJ_007/PRJ_008；无门段 409 PRJ_009；无 OPEN 期 409 PRJ_010。需求确认（G1）通过自动跑 Demo；验收（G4）通过即收口：期 CLOSED、项目已交付。SSE：stage-changed(approved=true)
+         * @description 无体——拍板即全部事实（approve 也留痕 prj_confirmations，含 accountId）。门禁 = 引擎计数（每门 taskCount≥1，验收门=0）∧ 业务谓词（需求确认 = PRD 已产出，开发完成确认 = 无未关闭 Bug），不足 409 PRJ_007/PRJ_008/PRJ_016；无门段 409 PRJ_009；无 OPEN 期 409 PRJ_010。需求确认（G1）通过自动跑 Demo；验收（G4）通过即收口：期 CLOSED、项目已交付。SSE：stage-changed(approved=true)
          */
         post: operations["approve"];
         delete?: never;
@@ -803,6 +833,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{id}/prd": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * PRD 读（当前版 markdown，直读工作区）
+         * @description PRD = 项目 dev 工作区的 docs/PRD.md（事实源，BA 的 savePrd 写出，v1 无版本链只最新版）——本端点直读工作区文件返回 {projectId, content, updatedAt}，updatedAt = 文件 mtime（ISO-8601，秒精度）。未产出（工作区无该文件）404 PRJ_015，与项目不存在的 PRJ_001 区分，前端据此呈现「还没产出」。写出/更新时通知通道（/api/events?projectId=）发 document-updated（payload {projectId, documentType:"PRD"}），消费姿势 = invalidate 文档域后重拉本端点
+         */
+        get: operations["prd"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{id}/bugs": {
         parameters: {
             query?: never;
@@ -949,7 +999,8 @@ export interface paths {
          * 引擎能力矩阵
          * @description 显式注册表全量（换引擎 = 实现端口 + 注册表登记，前端自动出现新选项）：
          *     name/label/questionSupported/permissionSupported/note。任务下发 engine 参数
-         *     取 name；缺省 opencode。
+         *     取 name；缺省 = 后台全局配置的生效引擎（`GET /api/admin/engine-config`，
+         *     未配置时 opencode）。
          */
         get: operations["matrix"];
         put?: never;
@@ -984,6 +1035,25 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        SwitchEngineCommand: {
+            engine: string;
+        };
+        ApiResponseEngineConfigResponse: {
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["EngineConfigResponse"];
+            requestId?: string;
+            errors?: components["schemas"]["FieldError"][];
+        };
+        EngineConfigResponse: {
+            engine?: string;
+        };
+        FieldError: {
+            field?: string;
+            message?: string;
+            errorCode?: string;
+        };
         CreateWorkspaceCommand: {
             /** @description 1=开发, 2=测试, 3=生产 */
             kind?: number;
@@ -995,11 +1065,6 @@ export interface components {
             data?: components["schemas"]["WorkspaceResponse"];
             requestId?: string;
             errors?: components["schemas"]["FieldError"][];
-        };
-        FieldError: {
-            field?: string;
-            message?: string;
-            errorCode?: string;
         };
         MiddlewareResourceResponse: {
             /** @description 1=PostgreSQL, 2=Redis */
@@ -1179,10 +1244,6 @@ export interface components {
             bugs?: components["schemas"]["BugResponse"][];
         };
         CreateProjectCommand: {
-            name: string;
-            /** @description 1=官网, 2=电商 */
-            type?: number;
-            engine?: string;
             requirement?: string;
         };
         ApiResponseProjectCreatedResponse: {
@@ -1274,6 +1335,11 @@ export interface components {
         };
         StageRejectCommand: {
             reason: string;
+            /**
+             * @description 涉及需求变更标记（Demo 确认门驳回表单）：true 时驳回意见同时回流 BA 触发 PRD 修订（document-updated 可观测），Demo 修正以新 PRD 为准；缺省 false——纯 Demo 意见不惊动 BA。显式标记，不做语义自动判定
+             * @default false
+             */
+            requirementChange: boolean;
         };
         ApiResponseProjectDetailResponse: {
             /** Format: int32 */
@@ -1567,6 +1633,20 @@ export interface components {
         ProjectPreviewResponse: {
             url?: string;
         };
+        ApiResponsePrdResponse: {
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["PrdResponse"];
+            requestId?: string;
+            errors?: components["schemas"]["FieldError"][];
+        };
+        PrdResponse: {
+            projectId?: string;
+            content?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+        };
         ApiResponseListDemandPoolEntryResponse: {
             /** Format: int32 */
             code?: number;
@@ -1658,6 +1738,50 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    current: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseEngineConfigResponse"];
+                };
+            };
+        };
+    };
+    switchEngine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SwitchEngineCommand"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseEngineConfigResponse"];
+                };
+            };
+        };
+    };
     logout: {
         parameters: {
             query?: never;
@@ -2682,6 +2806,28 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseProjectPreviewResponse"];
+                };
+            };
+        };
+    };
+    prd: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePrdResponse"];
                 };
             };
         };
