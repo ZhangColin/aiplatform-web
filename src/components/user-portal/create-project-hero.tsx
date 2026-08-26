@@ -37,7 +37,7 @@ export function CreateProjectHero() {
   return (
     <SidebarInset className="h-svh min-h-0 flex-col">
       <main className="min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto flex w-full max-w-2xl flex-col items-center px-4 py-16">
+        <div className="mx-auto flex w-full max-w-3xl flex-col items-center px-4 py-16">
           <div className="w-full space-y-6 text-center">
             <div className="space-y-3">
               <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
@@ -48,13 +48,13 @@ export function CreateProjectHero() {
               </p>
             </div>
             <CreateProjectForm
-              className="mx-auto w-full max-w-2xl text-left"
+              className="mx-auto w-full max-w-3xl text-left"
               onCreated={(id) => router.push(`/projects/${id}`)}
             />
           </div>
 
           {recent.length > 0 && (
-            <div className="mt-14 w-full max-w-2xl">
+            <div className="mt-14 w-full max-w-3xl">
               <div className="mb-2 flex items-center justify-between">
                 <h2 className="text-sm font-semibold text-muted-foreground">最近的项目</h2>
                 <Button

@@ -14,7 +14,7 @@ import { buildCreateProjectCommand } from "@/lib/projects/create";
 
 /**
  * 一句话建项目表单（spec 0002 §3.1，issue #51 收为纯一句话）：渐变光晕卡式
- * 大输入 + 圆角发送钮悬浮框内右下角（不再独占 footer 分隔行），仅此一个输入
+ * 大输入 + 圆形发送钮悬浮框内右下角（不再独占 footer 分隔行），仅此一个输入
  * 框——项目名由后端 LLM 取、模板单链默认、引擎后台统一定，不出现用户不懂的
  * 概念。文本框自动增高：3 行起步、最高 8 行后内部滚动。提交 POST /api/projects
  * → 成功后 onCreated(projectId) 交给调用侧导航——需求端 /projects/[id]、
@@ -85,11 +85,11 @@ export function CreateProjectForm({
           <Button
             type="submit"
             size="icon"
-            className="absolute bottom-3 right-3 size-9 rounded-lg shadow-md"
+            className="absolute bottom-4 right-4 rounded-full shadow-sm"
             disabled={!canSubmit}
             aria-label="开始"
           >
-            {createProject.isPending ? <Spinner /> : <ArrowRight className="size-5" />}
+            {createProject.isPending ? <Spinner /> : <ArrowRight className="size-4" />}
           </Button>
         </div>
       </div>
