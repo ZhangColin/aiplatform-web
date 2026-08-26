@@ -14,11 +14,12 @@ import { buildCreateProjectCommand } from "@/lib/projects/create";
 
 /**
  * 一句话建项目表单（spec 0002 §3.1，issue #51 收为纯一句话）：渐变光晕卡式
- * 大输入 + 圆形发送钮悬浮框内右下角（不再独占 footer 分隔行），仅此一个输入
- * 框——项目名由后端 LLM 取、模板单链默认、引擎后台统一定，不出现用户不懂的
- * 概念。文本框自动增高：3 行起步、最高 8 行后内部滚动。提交 POST /api/projects
- * → 成功后 onCreated(projectId) 交给调用侧导航——需求端 /projects/[id]、
- * 开发平台 /dev/projects/[id]，同一形态两处入口。
+ * 大输入 + 方角 primary 发送钮置输入区下方右对齐（无分隔线，输入区底直角 +
+ * 按钮行底圆角无缝接合成一体、按钮右下留距如浮起），仅此一个输入框——项目名
+ * 由后端 LLM 取、模板单链默认、引擎后台统一定，不出现用户不懂的概念。文本框
+ * 自动增高：3 行起步、最高 8 行后内部滚动。提交 POST /api/projects → 成功后
+ * onCreated(projectId) 交给调用侧导航——需求端 /projects/[id]、开发平台
+ * /dev/projects/[id]，同一形态两处入口。
  */
 
 export function CreateProjectForm({
@@ -68,7 +69,7 @@ export function CreateProjectForm({
       <div className="group relative">
         {/* 渐变光晕：focus 加深（spec 0002 §3.1） */}
         <div className="absolute -inset-0.5 rounded-2xl bg-gradient-to-r from-primary to-accent opacity-30 blur transition duration-500 group-focus-within:opacity-60" />
-        <div className="relative rounded-xl border bg-card p-4 transition-all focus-within:ring-2 focus-within:ring-primary">
+        <div className="relative rounded-xl border bg-card p-2 transition-all focus-within:ring-2 focus-within:ring-primary">
           <Label htmlFor={requirementId} className="sr-only">
             一句话描述
           </Label>
@@ -79,18 +80,20 @@ export function CreateProjectForm({
             onChange={(e) => setRequirement(e.target.value)}
             placeholder="描述你想做的东西，例如：给宠物医院做个在线预约的网站"
             rows={3}
-            className="field-sizing-fixed min-h-20 max-h-52 resize-none overflow-y-auto border-0 bg-transparent pl-2 pr-12 py-2 text-base shadow-none ring-0 focus-visible:ring-0"
+            className="field-sizing-fixed min-h-20 max-h-52 resize-none overflow-y-auto rounded-b-none border-0 bg-transparent px-2 py-2 text-base shadow-none ring-0 focus-visible:ring-0"
           />
 
-          <Button
-            type="submit"
-            size="icon"
-            className="absolute bottom-4 right-4 rounded-full shadow-sm"
-            disabled={!canSubmit}
-            aria-label="开始"
-          >
-            {createProject.isPending ? <Spinner /> : <ArrowRight className="size-4" />}
-          </Button>
+          <div className="flex items-center justify-end rounded-b-lg pt-1 pr-2 pb-2 dark:bg-input/30">
+            <Button
+              type="submit"
+              size="icon"
+              className="size-9 rounded-lg"
+              disabled={!canSubmit}
+              aria-label="开始"
+            >
+              {createProject.isPending ? <Spinner /> : <ArrowRight className="size-4" />}
+            </Button>
+          </div>
         </div>
       </div>
     </form>
