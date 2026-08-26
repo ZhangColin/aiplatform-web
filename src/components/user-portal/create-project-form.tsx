@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowRight } from "lucide-react";
-import { type FormEvent, useId, useState } from "react";
+import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -14,10 +14,11 @@ import { buildCreateProjectCommand } from "@/lib/projects/create";
 
 /**
  * 一句话建项目表单（spec 0002 §3.1，issue #51 收为纯一句话）：渐变光晕卡式
- * 大输入 + 圆角发送钮，仅此一个输入框——项目名由后端 LLM 取、模板单链默认、
- * 引擎后台统一定，不出现用户不懂的概念。提交 POST /api/projects → 成功后
- * onCreated(projectId) 交给调用侧导航——需求端 /projects/[id]、开发平台
- * /dev/projects/[id]，同一形态两处入口。
+ * 大输入 + 圆角发送钮悬浮框内右下角（不再独占 footer 分隔行），仅此一个输入
+ * 框——项目名由后端 LLM 取、模板单链默认、引擎后台统一定，不出现用户不懂的
+ * 概念。文本框自动增高：3 行起步、最高 8 行后内部滚动。提交 POST /api/projects
+ * → 成功后 onCreated(projectId) 交给调用侧导航——需求端 /projects/[id]、
+ * 开发平台 /dev/projects/[id]，同一形态两处入口。
  */
 
 export function CreateProjectForm({
@@ -31,6 +32,17 @@ export function CreateProjectForm({
 
   const [requirement, setRequirement] = useState("");
   const createProject = useCreateProject();
+
+  // 自动增高：3 行起步（min-h-20），随输入长到 8 行（max-h-52）后内部滚动。
+  // Textarea 默认 field-sizing-content（新版 shadcn），跨浏览器不稳，这里显式
+  // field-sizing-fixed 改用手动 scrollHeight 控制高度。
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    const el = textareaRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${el.scrollHeight}px`;
+  }, [requirement]);
 
   const canSubmit = requirement.trim().length > 0 && !createProject.isPending;
 
@@ -61,25 +73,24 @@ export function CreateProjectForm({
             一句话描述
           </Label>
           <Textarea
+            ref={textareaRef}
             id={requirementId}
             value={requirement}
             onChange={(e) => setRequirement(e.target.value)}
             placeholder="描述你想做的东西，例如：给宠物医院做个在线预约的网站"
             rows={3}
-            className="min-h-20 resize-none border-0 bg-transparent px-2 py-2 text-base shadow-none ring-0 focus-visible:ring-0"
+            className="field-sizing-fixed min-h-20 max-h-52 resize-none overflow-y-auto border-0 bg-transparent pl-2 pr-12 py-2 text-base shadow-none ring-0 focus-visible:ring-0"
           />
 
-          <div className="mt-2 flex items-center justify-end border-t pt-3">
-            <Button
-              type="submit"
-              size="icon"
-              className="size-10 rounded-lg shadow-md"
-              disabled={!canSubmit}
-              aria-label="开始"
-            >
-              {createProject.isPending ? <Spinner /> : <ArrowRight className="size-5" />}
-            </Button>
-          </div>
+          <Button
+            type="submit"
+            size="icon"
+            className="absolute bottom-3 right-3 size-9 rounded-lg shadow-md"
+            disabled={!canSubmit}
+            aria-label="开始"
+          >
+            {createProject.isPending ? <Spinner /> : <ArrowRight className="size-5" />}
+          </Button>
         </div>
       </div>
     </form>

@@ -48,13 +48,13 @@ export function CreateProjectHero() {
               </p>
             </div>
             <CreateProjectForm
-              className="mx-auto w-full max-w-xl text-left"
+              className="mx-auto w-full max-w-2xl text-left"
               onCreated={(id) => router.push(`/projects/${id}`)}
             />
           </div>
 
           {recent.length > 0 && (
-            <div className="mt-14 w-full max-w-xl">
+            <div className="mt-14 w-full max-w-2xl">
               <div className="mb-2 flex items-center justify-between">
                 <h2 className="text-sm font-semibold text-muted-foreground">最近的项目</h2>
                 <Button
