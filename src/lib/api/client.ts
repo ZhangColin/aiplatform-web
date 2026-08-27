@@ -47,9 +47,43 @@ function buildUrl(path: string, query: RequestOptions["query"]) {
   return url;
 }
 
+/**
+ * dev 专用 in-flight GET 去重（issue #60）：StrictMode 双挂载让同一 URL 的 GET
+ * 在 ~10ms 内连发两次——首个虽随 cleanup abort，但 HTTP 已出门，服务端实打实
+ * 收到两份。落定即清，只去重并发、不做结果缓存；写操作（mutation 用户触发，
+ * 非挂载触发）不去重。生产构建置 null：行为零变化。
+ *
+ * 语义取舍：共享请求不挂消费者 signal——否则首个挂载方 cleanup 的 abort 会
+ * 击穿重挂载方正等着的同一请求，去重失效。副作用是 invalidate 触发的 refetch
+ * 可能搭上仍在途的上一代请求、拿到改前数据：仅 dev，且窗口为「上一代 GET 尚在
+ * 途时完成 mutation」——初载几十 ms 内人类点不了这么快；另一条路径是 SSE 断连
+ * 期间 15s 门控轮询的在途 GET 撞上 mutation（后端重启期间可发生），下轮轮询即
+ * 自愈。接受。
+ */
+const inFlightGets =
+  process.env.NODE_ENV === "production" ? null : new Map<string, Promise<unknown>>();
+
 async function request<T>(path: string, options: RequestOptions & { method: string; body?: unknown }): Promise<T> {
-  const { method, body, signal, query } = options;
-  const res = await fetch(buildUrl(path, query), {
+  const { method, query } = options;
+  const url = buildUrl(path, query);
+
+  if (method === "GET" && inFlightGets) {
+    const key = url.toString();
+    const existing = inFlightGets.get(key);
+    if (existing) return existing as Promise<T>;
+    const shared = runRequest<T>(url, { ...options, signal: undefined }).finally(() => {
+      if (inFlightGets.get(key) === shared) inFlightGets.delete(key);
+    });
+    inFlightGets.set(key, shared);
+    return shared;
+  }
+
+  return runRequest<T>(url, options);
+}
+
+async function runRequest<T>(url: URL, options: RequestOptions & { method: string; body?: unknown }): Promise<T> {
+  const { method, body, signal } = options;
+  const res = await fetch(url, {
     method,
     headers: body === undefined ? undefined : { "Content-Type": "application/json" },
     body: body === undefined ? undefined : JSON.stringify(body),

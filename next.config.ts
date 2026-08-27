@@ -2,6 +2,10 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   output: "standalone",
+  // 显式保留 StrictMode 双挂载（issue #60）：换取 effect 清理问题的早期暴露；
+  // dev 下由此产生的同 URL GET 双发在薄 client 用 in-flight 去重收口
+  // （src/lib/api/client.ts），SSE 侧由 probe-cancel 守卫保证单连接。
+  reactStrictMode: true,
   outputFileTracingIncludes: {
     "/**": ["node_modules/@swc/helpers/**"],
   },

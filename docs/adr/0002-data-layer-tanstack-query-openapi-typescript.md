@@ -15,5 +15,6 @@
 - `ApiError = { code（如 PRJ_001）, message（后端中文，可直接 toast）, errors?: FieldError[]（表单就地展示）, status（HTTP 状态）, requestId（对后端日志排障）}`；`FieldError = {field, message, errorCode}`、`PageResponse = {items, total, page, size}`（1 基）——字段以 cartisan-web 实测为准。
 - 401 → 跳 `/auth/login`（BFF）；403 → 无权限呈现。Query retry **只重试网络错误与 5xx**（4xx 不重试），mutation 不自动重试（显式重试按钮）；错误 toast 统一走 sonner 全局出口。
 - fetch 一律相对路径 `/api/*`（`next.config.ts` rewrite → 8888，同源 cookie 自动携带）。
+  - **修订（#60 落码，2026-08-28）——dev 专用 in-flight GET 去重**：StrictMode 双挂载（显式保留，换取 effect 清理问题早期暴露）让同一 URL 的 GET 在 ~10ms 内连发两次，首个随 cleanup abort 但 HTTP 已出门，Query 层去重拦不住（unmount abort 使然）。薄 client 内做同 URL in-flight 去重（落定即清、只去并发不缓存、写操作不去重），仅非生产构建启用。语义取舍：共享请求不挂消费者 signal——挂了会被首个挂载方击穿、去重失效；代价是 invalidate refetch 可能搭上仍在途的上一代请求（仅 dev、窗口极窄、下轮失效/轮询自愈）。SSE 双连接另由连接层 probe-cancel 守卫保证（ADR 0003 拓扑，双通道均有 StrictMode 回归测试锁定）。
 - **遗留验证**：SpringDoc 产物质量（→ 类型生成效果）待后端片 0 就绪后在首个对接 issue 验收时首跑 `gen:api` 实测；不符再微调（filter / 后处理器）。
 - 下游：T3（SSE 层）的事件→失效桥以 Query invalidate 为载体；流式 store 形态归 T3 定。执行落码见执行票。
