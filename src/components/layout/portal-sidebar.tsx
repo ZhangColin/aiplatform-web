@@ -57,11 +57,14 @@ export type PortalSidebarProps = {
   groups: PortalNavGroup[];
 };
 
-/** v1 三门户（CONTEXT「门户」）：切换 = 菜单 + 落地页一起换（spec 0003 §1），href 即各门户落地页。 */
-const PORTALS = [
+/** v1 三门户 + 简易后台（CONTEXT「门户」/「简易后台」，#56）：切换 = 菜单 +
+ * 落地页一起换（spec 0003 §1），href 即各门户落地页。后台非正式 admin 门户，
+ * 全账号可见（v1 无角色），将来整体迁正式管理后台。 */
+export const PORTALS = [
   { name: "需求端", href: "/" },
   { name: "开发平台", href: "/dev" },
   { name: "任务平台", href: "/opc" },
+  { name: "后台", href: "/admin" },
 ] as const;
 
 /**

@@ -51,6 +51,15 @@ export const queryKeys = {
   /** 引擎能力矩阵（消费方 = 后台引擎配置页 #56；创建表单 #51 起不再选引擎）。 */
   agentEngines: ["agent-engines"] as const,
   /**
+   * 简易后台域（CONTEXT「简易后台」，#56）。无 SSE 失效源——engine-config
+   * 切换成功后就地失效重拉（即时生效，读库不缓存）。
+   */
+  admin: {
+    all: ["admin"] as const,
+    /** 当前生效引擎（GET /admin/engine-config；从未配置返回注册表缺省 opencode）。 */
+    engineConfig: ["admin", "engine-config"] as const,
+  },
+  /**
    * 工作文档产物域：`document-updated` SSE 的失效目标（名册「失效文档域」口径，
    * #54）；v1 唯一成员 = PRD，与 projects 域分立免整域重拉。
    */

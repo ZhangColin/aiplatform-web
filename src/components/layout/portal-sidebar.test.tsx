@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { SidebarProvider } from "@/components/ui/sidebar";
 
-import { PortalSidebar } from "./portal-sidebar";
+import { PortalSidebar, PORTALS } from "./portal-sidebar";
 
 // active 态推导与本测试无关
 vi.mock("next/navigation", () => ({ usePathname: () => "/dev/members" }));
@@ -34,6 +34,15 @@ function assertNoNestedButton(html: string) {
 }
 
 describe("PortalSidebar", () => {
+  it("切换器 = 三门户 + 后台四项，href 即各落地页（#56；dropdown 内容 SSR 不挂载，数据口径在此锁）", () => {
+    expect(PORTALS).toEqual([
+      { name: "需求端", href: "/" },
+      { name: "开发平台", href: "/dev" },
+      { name: "任务平台", href: "/opc" },
+      { name: "后台", href: "/admin" },
+    ]);
+  });
+
   it("footer 不出现 button 嵌套（hydration 回归：UserMenu/ModeToggle 均为触发按钮）", () => {
     const html = renderSidebar(true);
     assertNoNestedButton(html);
