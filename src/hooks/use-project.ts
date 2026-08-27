@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api/client";
 import { queryKeys } from "@/lib/api/keys";
 import type { components } from "@/lib/api/schema";
+import type { RenameProjectCommand } from "@/lib/projects/rename";
 import { mapStagesToJourney } from "@/lib/main-chain/journey";
 import {
   normalizeProjectDetail,
@@ -56,8 +57,22 @@ export function useRejectStage(projectId: string) {
 }
 
 /**
- * 写操作 200 返回最新详情的统一收口（门操作 / 归档共用）：先播种详情缓存再
- * 失效项目域（粗粒度失效顺带重拉列表 / 徽章等）；正确性始终以 REST 为准。
+ * 项目改名（issue #55，spec 0002 §4）：AI 取名不满意随时可改。200 返回最新
+ * 详情——同门操作口径走 seedAndInvalidate（播种详情 + 失效项目域，列表 / 顶栏
+ * 随刷新显示新名）；单账号场景不新增 SSE。
+ */
+export function useRenameProject(projectId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (command: RenameProjectCommand) =>
+      api.post<ProjectDetailResponse>(`/projects/${projectId}/rename`, command),
+    onSuccess: (detail) => seedAndInvalidate(queryClient, projectId, detail),
+  });
+}
+
+/**
+ * 写操作 200 返回最新详情的统一收口（门操作 / 归档 / 改名共用）：先播种详情
+ * 缓存再失效项目域（粗粒度失效顺带重拉列表 / 徽章等）；正确性始终以 REST 为准。
  */
 export function seedAndInvalidate(
   queryClient: ReturnType<typeof useQueryClient>,

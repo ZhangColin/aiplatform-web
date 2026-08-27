@@ -8,6 +8,7 @@ import { useProjectJourney } from "@/hooks/use-project";
 import { formatRelativeTime } from "@/lib/utils/time";
 
 import { DemandPoolCard } from "./demand-pool-card";
+import { ProjectNameField } from "./project-name-field";
 import { UsageCard } from "./usage-card";
 
 /**
@@ -30,6 +31,7 @@ export function WorkbenchRightPanel({ projectId }: { projectId: string }) {
               <Skeleton className="h-14 w-full" />
             ) : (
               <>
+                <ProjectNameField projectId={projectId} />
                 <div className="flex justify-between text-muted-foreground">
                   当前环节
                   <span className="text-foreground">
