@@ -28,8 +28,9 @@ import type { WorkbenchDeepLink } from "@/lib/todos/deep-link";
 /**
  * 工作台装配（通用层 D 壳，spec 0001 §3 / issue #37）：左 Agent 区 + 中主面板
  * tabs（文档 / 任务 / Bug / 直播）+ 右呼出面板，三栏 resizable、右栏显式开关、
- * <lg 三页签退化、顶栏常驻 LIVE 计时。场景只决定 Agent 区形态（`variant`）与
- * 右栏内容：需求端 = 顾问单对话 + 项目信息；开发平台 = 三模式 + 阶段·任务面板。
+ * <lg 三页签退化、顶栏 LIVE 真绑定（#59：进行中才亮，无 run 整块不渲染）。
+ * 场景只决定 Agent 区形态（`variant`）与右栏内容：需求端 = 顾问单对话 + 项目
+ * 信息；开发平台 = 三模式 + 阶段·任务面板。
  *
  * #23：本页是 agent 流通道首个挂载方（ADR 0003「工作台 mount 建连、unmount 即断」）；
  * 断流超 ~10s 发一次 toast（呈现最小化约定：恢复不刷屏）。
@@ -122,7 +123,7 @@ export function WorkbenchView({
           <JourneyBreadcrumb steps={steps} className="mx-2 hidden lg:flex" />
         </>
       }
-      running={<WorkbenchRunStatus />}
+      running={<WorkbenchRunStatus projectId={projectId} />}
       left={<AgentArea variant={variant} projectId={projectId} focus={chatFocus} />}
       center={({ rightOpen, toggleRight }) => (
         <WorkbenchMainPanel

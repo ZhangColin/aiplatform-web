@@ -1,8 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { CircleStop, PanelRightClose, PanelRightOpen } from "lucide-react";
-import { toast } from "sonner";
+import { PanelRightClose, PanelRightOpen } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -12,7 +11,10 @@ import {
 } from "@/components/ui/resizable";
 import { SidebarInset } from "@/components/ui/sidebar";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { latestProjectRun, useAgentStreamsStore } from "@/lib/store/agent-streams";
 import { formatElapsed } from "@/lib/utils/time";
+
+import { isRunInFlight, useRunElapsed } from "./run-elapsed";
 
 /**
  * 工作台框架（通用层，spec 0001 §3「D 融合壳」）——同构参考 prototype/shared/
@@ -23,7 +25,7 @@ import { formatElapsed } from "@/lib/utils/time";
 export type WorkbenchShellProps = {
   /** 顶栏内容：项目名 / 阶段徽章 / 面包屑（收起归品牌行，issue #50，无 Trigger）。 */
   header: React.ReactNode;
-  /** 顶栏运行状态（ml-auto 处）：LIVE 脉冲 + 计时 + 终止。 */
+  /** 顶栏运行状态（ml-auto 处）：LIVE 脉冲 + 计时（进行中才渲染，#59）。 */
   running: React.ReactNode;
   /** 左：Agent 区。 */
   left: React.ReactNode;
@@ -132,37 +134,29 @@ export function RightPanelToggle({
 }
 
 /**
- * 顶栏运行状态（spec 0001 §3 常驻）：「关了浏览器也在跑」的锚点。计时自 0 起跳
- * （真实 run 起始时间随 #40 运行条接线）；终止按钮动作待后端终止端点（spec 缺口），
- * 现为占位 toast。
+ * 顶栏运行状态（spec 0001 §3「关了浏览器也在跑」的锚点，#59 真绑定·本会话口径）：
+ * 直读 streams store 当前项目最近 run（latestProjectRun，与聊天区运行条同一读口）。
+ * 进行中（running / waiting）才渲染 LIVE 脉冲 + 计时（锚 run.startedAt，tick 归
+ * useRunElapsed 局部）；无 run / 已终态（finished / error）整块不渲染——信号保守
+ * 但不撒谎。终止占位按钮已随占位 toast 下架，终止交互等后端终止端点
+ * （aiplatform-server#38）就绪另票回归。
  */
-export function WorkbenchRunStatus() {
-  const [seconds, setSeconds] = React.useState(0);
-  React.useEffect(() => {
-    const timer = setInterval(() => setSeconds((s) => s + 1), 1000);
-    return () => clearInterval(timer);
-  }, []);
+export function WorkbenchRunStatus({ projectId }: { projectId: string }) {
+  const run = useAgentStreamsStore((s) => latestProjectRun(s, projectId));
+  const inFlight = isRunInFlight(run);
+  const elapsed = useRunElapsed(inFlight ? run : undefined);
+  if (!inFlight || !run) return null;
 
   return (
-    <>
-      <span className="flex items-center gap-2 rounded-full border border-red-500/40 bg-red-500/10 px-2.5 py-1">
-        <span className="relative flex size-2">
-          <span className="absolute inline-flex size-full animate-ping rounded-full bg-red-500 opacity-60" />
-          <span className="relative inline-flex size-2 rounded-full bg-red-500" />
-        </span>
-        <span className="text-xs font-semibold text-red-600 dark:text-red-400">LIVE</span>
-        <span className="font-mono text-xs tabular-nums text-red-600 dark:text-red-400">
-          {formatElapsed(seconds)}
-        </span>
+    <span className="flex items-center gap-2 rounded-full border border-red-500/40 bg-red-500/10 px-2.5 py-1">
+      <span className="relative flex size-2">
+        <span className="absolute inline-flex size-full animate-ping rounded-full bg-red-500 opacity-60" />
+        <span className="relative inline-flex size-2 rounded-full bg-red-500" />
       </span>
-      <Button
-        size="xs"
-        variant="ghost"
-        className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-        onClick={() => toast.warning("终止功能待后端终止端点接入")}
-      >
-        <CircleStop className="size-3" /> 终止
-      </Button>
-    </>
+      <span className="text-xs font-semibold text-red-600 dark:text-red-400">LIVE</span>
+      <span className="font-mono text-xs tabular-nums text-red-600 dark:text-red-400">
+        {formatElapsed(elapsed)}
+      </span>
+    </span>
   );
 }

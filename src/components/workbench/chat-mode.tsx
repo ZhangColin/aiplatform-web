@@ -1,8 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { toast } from "sonner";
-import { Check, CircleAlert, CircleStop } from "lucide-react";
+import { useRef, useState } from "react";
+import { Check, CircleAlert } from "lucide-react";
 
 import { WaitCard } from "@/components/agent/wait-card";
 import { AGENT_ROLES, buildTaskCommand, roleByCode } from "@/lib/agent/task-command";
@@ -18,13 +17,13 @@ import { useProjectJourney } from "@/hooks/use-project";
 import { useProjectWaits } from "@/hooks/use-waits";
 
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Spinner } from "@/components/ui/spinner";
 
 import { MessageFeed } from "./message-feed";
 import { PromptComposer } from "./prompt-composer";
+import { useRunElapsed } from "./run-elapsed";
 import { useScrollFocusOnce } from "./scroll-focus";
 
 /** 对话模式深链聚焦（issue #44）：定位等待点 / 门卡。 */
@@ -32,7 +31,7 @@ export type ChatFocus = { kind: "wait"; waitId: string } | { kind: "gate" };
 
 /**
  * 对话模式（spec 0001 §4.1，issue #40/#43/#45）：消息流自上而下 + HITL 等待点卡
- * 与门卡并列嵌流底 + 底部运行条（任务号 + 计时 + 终止占位）+ 下任务输入框（可选
+ * 与门卡并列嵌流底 + 底部运行条（任务号 + 计时，终止占位已随 #59 下架）+ 下任务输入框（可选
  * 角色卡 1–6，缺省取阶段默认）。消息流只读 streams store（桥唯一写入方），切 tab
  * 不丢状态；驳回理由由 StageRejectionBanner 在 Agent 区顶呈现。深链 `focus` 命中
  * 时给对应卡加 ring 高亮并滚动到视口中心（#44 消费 waitId）。
@@ -83,19 +82,7 @@ export function ChatMode({ projectId, focus }: { projectId: string; focus?: Chat
 
 // ── 运行条 + 下任务输入 ────────────────────────────────────────────────────
 
-/** 运行计时：锚 run.startedAt，finished/error 冻结；tick 归组件局部（UI 关注，非流状态）。 */
-function useRunElapsed(run: AgentRun | undefined): number {
-  const [now, setNow] = useState(() => Date.now());
-  const ticking = run !== undefined && run.status !== "finished" && run.status !== "error";
-  useEffect(() => {
-    if (!ticking) return;
-    const timer = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(timer);
-  }, [run?.runId, ticking]);
-  if (!run?.startedAt) return 0;
-  return Math.max(0, Math.floor((now - run.startedAt) / 1000));
-}
-
+/** 运行条（#40）：任务号 + 计时（useRunElapsed 锚 startedAt）+ 终态徽章；终止占位随 #59 下架。 */
 function RunningBar({ run }: { run: AgentRun }) {
   const elapsed = useRunElapsed(run);
   const finished = run.status === "finished";
@@ -114,16 +101,6 @@ function RunningBar({ run }: { run: AgentRun }) {
       <span className="font-mono tabular-nums">{formatElapsed(elapsed)}</span>
       {finished && <Badge variant="secondary" className="h-5">已完成</Badge>}
       {failed && <Badge variant="destructive" className="h-5">已出错</Badge>}
-      {!finished && !failed && (
-        <Button
-          size="xs"
-          variant="ghost"
-          className="ml-auto h-6 text-destructive hover:bg-destructive/10 hover:text-destructive"
-          onClick={() => toast.warning("终止功能待后端终止端点接入")}
-        >
-          <CircleStop className="size-3" /> 终止
-        </Button>
-      )}
     </div>
   );
 }
