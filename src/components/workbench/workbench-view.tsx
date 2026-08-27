@@ -16,6 +16,7 @@ import { SidebarInset } from "@/components/ui/sidebar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useProjectJourney } from "@/hooks/use-project";
 import { errorText } from "@/lib/api/api-error";
+import { isGateReady } from "@/lib/main-chain/project";
 import { useAgentStreamChannel } from "@/lib/sse/agent-channel";
 import { useSseStatus } from "@/lib/sse/provider";
 
@@ -74,7 +75,8 @@ export function WorkbenchView({
     return () => clearTimeout(timer);
   }, [agentStatus]);
 
-  const waiting = detail?.gate?.ready === true;
+  // 「等你」徽章 = 门就绪（#58 收口谓词，与挂卡点同源；缺失 = 未就绪）
+  const waiting = isGateReady(detail?.gate);
 
   if (isError) {
     return (
@@ -144,11 +146,12 @@ export function WorkbenchView({
 
 /**
  * 开发平台右栏（spec 0001 §3「阶段·任务面板」）：期步骤（StageTimeline）+ 决策门
- * （GateCard，#43 接线）+ 测试任务（占位，#45 HITL 队列后续填）。决策门就绪时
- * 当场可拍板，与对话流底的门卡同源（同一 `gate` + hooks）。
+ * （GateCard，#43 接线）+ 测试任务（占位，#45 HITL 队列后续填）。决策门就绪才
+ * 挂（#58 收口）、当场可拍板，与对话流底的门卡同源（同一 `gate` + hooks）。
  */
 function DevStageTaskPanel({ projectId }: { projectId: string }) {
   const { data: detail, progress } = useProjectJourney(projectId);
+  const gate = detail?.gate ?? null;
 
   return (
     <ScrollArea className="h-full">
@@ -162,11 +165,9 @@ function DevStageTaskPanel({ projectId }: { projectId: string }) {
           )}
         </section>
 
-        <GateCard
-          projectId={projectId}
-          stageLabel={detail?.stageLabel ?? ""}
-          gate={detail?.gate ?? null}
-        />
+        {isGateReady(gate) && (
+          <GateCard projectId={projectId} stageLabel={detail?.stageLabel ?? ""} gate={gate} />
+        )}
 
         <section className="space-y-2">
           <h3 className="text-xs font-medium text-muted-foreground">测试任务</h3>

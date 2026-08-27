@@ -6,6 +6,7 @@ import { buildTaskCommand } from "@/lib/agent/task-command";
 import { WaitCard } from "@/components/agent/wait-card";
 import { GateCard, type GateCardCopy } from "@/components/main-chain/gate-card";
 import { userGateCopy, type UserGateCopy } from "@/lib/main-chain/gate-copy";
+import { isGateReady } from "@/lib/main-chain/project";
 import { isQuestionWait, type Wait } from "@/lib/agent/wait";
 import {
   latestProjectRun,
@@ -44,7 +45,6 @@ function advisorGateCardCopy(gate: UserGateCopy): Partial<GateCardCopy> {
     title: "需要你拍板",
     heading: gate.waiting,
     showActor: false,
-    lockedHint: "还没准备好，暂不能操作",
     approveLabel: gate.approve,
     rejectToggleLabel: gate.reject,
     rejectPlaceholder: `意见（必填），将原样转给${recipient}`,
@@ -68,6 +68,10 @@ export function AdvisorChat({
   const prdUpdated = useProjectNoticesStore((s) => s.notices[projectId]?.documentUpdate === true);
   const ackPrdUpdate = useProjectNoticesStore((s) => s.ackDocumentUpdate);
   const gateCopy = userGateCopy(current?.gateLabel);
+  // 挂卡三条件（#58 收口）：详情 gate 存在 ∧ 就绪（ready 显式 true，缺失 = 未
+  // 就绪）∧ 用户侧门名映射齐备——访谈期 / PRD 未写出时不挂卡，聊天区只剩消息流
+  // 与问答卡；PRD 写出 → document-updated 连带 projects 失效 → 重拉翻转即挂。
+  const gateMounted = isGateReady(detail?.gate) && gateCopy !== null;
   // PENDING 问答等待点（跨会话口径，useProjectWaits 只回待处理）：权限等待点不
   // 出现在需求端（顾问只发问答），过滤即双保险。
   const waits = useProjectWaits(projectId);
@@ -118,7 +122,7 @@ export function AdvisorChat({
             }
             waitSlot={waitSlot}
             footer={
-              footerWaits.length > 0 || (detail?.gate && gateCopy) ? (
+              footerWaits.length > 0 || gateMounted ? (
                 <div className="space-y-3">
                   {footerWaits.map((wait) => (
                     <AdvisorWaitCard
@@ -128,11 +132,11 @@ export function AdvisorChat({
                       focus={focus}
                     />
                   ))}
-                  {detail?.gate && gateCopy ? (
-                    // 双源判定：`detail.gate`（后端当前段确认门）+ `userGateCopy`（用户侧
-                    // 门名映射）。开发平台侧门（如「开发完成」）在用户视角折叠（spec 0002
-                    // §5 质检折叠），无用户门名即不嵌门卡——与开发平台右栏/流底的决策门
-                    // 有意分叉。
+                  {gateMounted && detail?.gate && gateCopy ? (
+                    // 三条件判定见上（#58）：`detail.gate` 就绪 + `userGateCopy` 用户侧
+                    // 门名映射。开发平台侧门（如「开发完成」）在用户视角折叠（spec
+                    // 0002 §5 质检折叠），无用户门名即不嵌门卡——与开发平台右栏/流底
+                    // 的决策门有意分叉。
                     <div data-focus-gate={focus?.kind === "gate" ? "true" : undefined}>
                       <GateCard
                         projectId={projectId}

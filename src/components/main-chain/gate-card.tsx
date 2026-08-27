@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Lock, Undo2 } from "lucide-react";
+import { Check, Undo2 } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 
@@ -17,8 +17,9 @@ import { cn } from "@/lib/utils";
 /**
  * 决策门卡（共享层资产，spec 0001 §5 / issue #19）：`gate` 非 null 才渲染。
  * 通过 = 无确认体直接 POST；驳回 = 展开必填 reason 表单（空值不可提交）。
- * `ready === false` → 操作钮 disabled + 条件未满足提示；409 等错误直出后端
- * message（门禁不足 / 当前阶段无确认门 / 存在未关闭 Bug）。
+ * 挂卡点就绪才挂（`isGateReady` 收口，issue #58）：卡出现即处于可操作态，
+ * 锁定分支已删；409 等错误直出后端 message（门禁不足 / 当前阶段无确认门 /
+ * 存在未关闭 Bug）。
  * 文案口径归场景：默认 = 开发平台口径，需求端场景（spec 0002 §5 禁词）以
  * `copy` 覆盖（如「意见已原样转给顾问」）。
  */
@@ -30,7 +31,6 @@ export type GateCardCopy = {
   heading: string;
   /** 是否显示拍板方（actor）徽章；需求端隐藏技术称谓（默认 true）。 */
   showActor?: boolean;
-  lockedHint: string;
   approveLabel: string;
   rejectToggleLabel: string;
   rejectPlaceholder: string;
@@ -46,7 +46,6 @@ const DEFAULT_COPY: GateCardCopy = {
   title: "等你拍板",
   heading: "决策门",
   showActor: true,
-  lockedHint: "门禁条件未满足，暂不能操作",
   approveLabel: "通过",
   rejectToggleLabel: "驳回",
   rejectPlaceholder: "驳回意见（必填），将原样转给智能体",
@@ -80,8 +79,6 @@ export function GateCard({
 
   if (gate === null) return null;
 
-  // 显式 false 才锁（undefined 视为未知，交后端 409 兜底）
-  const locked = gate.ready === false;
   const trimmed = reason.trim();
   const busy = approve.isPending || reject.isPending;
 
@@ -123,30 +120,18 @@ export function GateCard({
           {text.showActor !== false && gate.actor && (
             <Badge variant="secondary" className="h-5 text-[10px]">{gate.actor}</Badge>
           )}
-          {locked && (
-            <Badge variant="outline" className="h-5 gap-1 text-[10px] text-muted-foreground">
-              <Lock className="size-3" /> 未就绪
-            </Badge>
-          )}
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
-        {locked && (
-          <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            <Lock className="size-3.5 shrink-0" />
-            {text.lockedHint}
-          </p>
-        )}
-
         {!rejectOpen ? (
           <div className="flex flex-wrap items-center gap-2">
-            <Button onClick={onApprove} disabled={locked || busy}>
+            <Button onClick={onApprove} disabled={busy}>
               <Check /> {text.approveLabel}
             </Button>
             <Button
               variant="destructive"
               onClick={() => setRejectOpen(true)}
-              disabled={locked || busy}
+              disabled={busy}
             >
               <Undo2 /> {text.rejectToggleLabel}
             </Button>

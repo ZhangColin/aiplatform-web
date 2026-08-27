@@ -12,6 +12,7 @@ import { useProjectJourney } from "@/hooks/use-project";
 import { useProjectWaits } from "@/hooks/use-waits";
 import { waitKindLabel } from "@/lib/agent/wait";
 import { errorText } from "@/lib/api/api-error";
+import { isGateReady } from "@/lib/main-chain/project";
 
 /**
  * 待处理模式（issue #44，spec 0001 §4.3）：HITL 等待 + 门拍板聚合为决策队列大卡
@@ -56,7 +57,8 @@ export function PendingQueue({ projectId }: { projectId: string }) {
     );
   }
 
-  const empty = pending.length === 0 && settled.length === 0 && gate === null;
+  // 就绪才挂（#58 收口）：门未就绪不入队，空态判定同源
+  const empty = pending.length === 0 && settled.length === 0 && !isGateReady(gate);
 
   return (
     <ScrollArea className="h-full">
@@ -76,7 +78,7 @@ export function PendingQueue({ projectId }: { projectId: string }) {
             {settled.map((item) => (
               <SettledRow key={item.waitId} label={item.label} />
             ))}
-            {gate !== null && (
+            {isGateReady(gate) && (
               <GateCard projectId={projectId} stageLabel={detail?.stageLabel ?? ""} gate={gate} />
             )}
           </>

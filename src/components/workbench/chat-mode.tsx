@@ -13,6 +13,7 @@ import {
   type AgentRun,
 } from "@/lib/store/agent-streams";
 import { formatElapsed } from "@/lib/utils/time";
+import { isGateReady } from "@/lib/main-chain/project";
 import { useProjectJourney } from "@/hooks/use-project";
 import { useProjectWaits } from "@/hooks/use-waits";
 
@@ -58,7 +59,8 @@ export function ChatMode({ projectId, focus }: { projectId: string; focus?: Chat
           highlight={focus?.kind === "wait" && focus.waitId === wait.waitId}
         />
       ))}
-      {gate !== null && (
+      {/* 就绪才挂（#58 收口，同顾问对话口径）：门未就绪不挂卡，流底只剩等待卡 */}
+      {isGateReady(gate) && (
         <div data-focus-gate={focus?.kind === "gate" ? "true" : undefined}>
           <GateCard projectId={projectId} stageLabel={detail?.stageLabel ?? ""} gate={gate} />
         </div>

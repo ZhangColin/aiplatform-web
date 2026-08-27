@@ -85,7 +85,7 @@ describe("bridge · 通知 → invalidate", () => {
     });
   });
 
-  it("document-updated → 文档域失效（PRD 重拉链，#54）；projects 域不动", async () => {
+  it("document-updated → documents 与 projects 双域失效（PRD 重拉 + 门就绪连带，#58）", async () => {
     const documents = observeActiveQuery(queryClient, queryKeys.documents.all);
     const projects = observeActiveQuery(queryClient, queryKeys.projects.all);
     teardowns.push(documents.unsubscribe, projects.unsubscribe);
@@ -97,9 +97,10 @@ describe("bridge · 通知 → invalidate", () => {
       notificationEvent("document-updated", { projectId: "p1", documentType: "PRD" }),
     );
 
-    await vi.waitFor(() => expect(documents.fetchCount()).toBe(2));
-    await new Promise((r) => setTimeout(r, 20));
-    expect(projects.fetchCount()).toBe(1);
+    await vi.waitFor(() => {
+      expect(documents.fetchCount()).toBe(2);
+      expect(projects.fetchCount()).toBe(2);
+    });
   });
 
   it("preview-ready → tasks 域连带失效（OPC 卡片/详情的 previewUrl 点亮链，#22）", async () => {

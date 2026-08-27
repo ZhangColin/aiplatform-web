@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 
 import { StageRejectionBanner } from "@/components/main-chain/rejection-banner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { isGateReady } from "@/lib/main-chain/project";
 import { useProjectJourney } from "@/hooks/use-project";
 import { useProjectWaits } from "@/hooks/use-waits";
 
@@ -46,10 +47,9 @@ export function AgentArea({
 function DevAgentTabs({ projectId, focus }: { projectId: string; focus?: ChatFocus }) {
   const { data: waits } = useProjectWaits(projectId);
   const { data: detail } = useProjectJourney(projectId);
-  // 待处理计数 = 待处理等待点 + 门可拍板（口径对齐 GateCard：显式 false 才锁，
-  // undefined 视为未知交后端 409 兜底，故 `ready !== false` 即计入）
-  const gate = detail?.gate;
-  const gateActionable = gate != null && gate.ready !== false;
+  // 待处理计数 = 待处理等待点 + 门就绪可拍板（#58 收口口径：ready 显式 true 才
+  // 计，缺失 = 未就绪——与挂卡点同源，计数有卡可对应）
+  const gateActionable = isGateReady(detail?.gate);
   const pendingCount = (waits?.length ?? 0) + (gateActionable ? 1 : 0);
 
   return (

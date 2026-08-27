@@ -60,8 +60,9 @@ export const queryKeys = {
     engineConfig: ["admin", "engine-config"] as const,
   },
   /**
-   * 工作文档产物域：`document-updated` SSE 的失效目标（名册「失效文档域」口径，
-   * #54）；v1 唯一成员 = PRD，与 projects 域分立免整域重拉。
+   * 工作文档产物域：`document-updated` SSE 的失效目标之一（名册「失效文档域」
+   * 口径，#54）；v1 唯一成员 = PRD。事件实际失效 documents + projects 双域
+   * （#58：门就绪 gate.ready 挂在 projects 详情，PRD 写出连带重拉）。
    */
   documents: {
     all: ["documents"] as const,

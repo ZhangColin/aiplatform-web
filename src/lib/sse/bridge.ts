@@ -32,8 +32,9 @@ const NOTIFICATION_INVALIDATIONS = {
   "preview-ready": [queryKeys.projects.all, queryKeys.tasks.all],
   "workspace-destroyed": [queryKeys.projects.all],
   "task-updated": [queryKeys.tasks.all, queryKeys.projects.all, queryKeys.todos.all],
-  // 工作文档产物重拉（#54）：PRD 内容与更新时间只在本域，projects 域不动
-  "document-updated": [queryKeys.documents.all],
+  // 工作文档产物重拉（#54）+ 门就绪连带（#58）：PRD 内容与更新时间在本域；
+  // gate.ready 藏在 projects 详情，PRD 写出瞬间一并重拉，门卡 /「等你」徽章即时就位
+  "document-updated": [queryKeys.documents.all, queryKeys.projects.all],
 } as const satisfies Record<NotificationEvent["type"], readonly (readonly unknown[])[]>;
 
 /**

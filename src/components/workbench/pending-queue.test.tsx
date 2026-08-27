@@ -59,9 +59,15 @@ describe("PendingQueue", () => {
     expect(html).toContain("验证码渠道");
   });
 
-  it("聚合门拍板：gate 非 null 渲染决策门卡", () => {
+  it("聚合门拍板：门就绪渲染决策门卡（#58 收口）", () => {
     const html = render([], gateDetail);
     expect(html).toContain("决策门");
+  });
+
+  it("门未就绪：不入队、走空态（就绪才挂，与对话流底同口径）", () => {
+    const html = render([], { ...gateDetail, gate: { actor: "DEV", ready: false } });
+    expect(html).toContain("一切自动运行中");
+    expect(html).not.toContain("决策门");
   });
 
   it("HITL 等待 + 门卡并列聚合", () => {

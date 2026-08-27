@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Wait } from "@/lib/agent/wait";
 import { queryKeys } from "@/lib/api/keys";
+import type { ProjectDetail } from "@/lib/main-chain/project";
 import type { AgentRun, AgentStreamsState } from "@/lib/store/agent-streams";
 
 import type { ChatFocus } from "./chat-mode";
@@ -49,9 +50,10 @@ vi.mock("@/lib/store/project-notices", async (importOriginal) => {
   };
 });
 
-function render(waits: Wait[], focus?: ChatFocus) {
+function render(waits: Wait[], focus?: ChatFocus, detail?: ProjectDetail) {
   const qc = new QueryClient();
   qc.setQueryData(queryKeys.projects.waits("p1"), waits);
+  if (detail) qc.setQueryData(queryKeys.projects.detail("p1"), detail);
   return renderToStaticMarkup(
     <QueryClientProvider client={qc}>
       <AdvisorChat projectId="p1" focus={focus} />
@@ -175,5 +177,60 @@ describe("AdvisorChat · PRD 更新提示胶囊（issue #54）", () => {
     };
     const html = render([]);
     expect(html).not.toContain("PRD 有更新");
+  });
+});
+
+describe("AdvisorChat · 门卡就绪才挂（issue #58）", () => {
+  beforeEach(() => {
+    seed.state = { runs: {}, order: [] };
+    noticesSeed.state = { notices: {}, ackDocumentUpdate: () => {} };
+  });
+
+  /** 单段主链详情：PRD 段带 BA 门 → 旅程第一步 current、门名映射「确认 PRD」齐备。 */
+  function gateDetail(ready?: boolean): ProjectDetail {
+    return {
+      id: "p1",
+      name: "官网 demo",
+      stage: "PRD",
+      stageLabel: "需求",
+      stages: [{ name: "PRD", label: "需求", gateActor: "BA" }],
+      gate: { actor: "BA", ready },
+    };
+  }
+
+  it("门就绪：流底挂门卡（可操作态由 GateCard 组件测试锁定，此处锁挂卡口径）", () => {
+    const html = render([], undefined, gateDetail(true));
+    expect(html).toContain("需要你拍板");
+    expect(html).toContain("PRD 已整理好，等你确认");
+    expect(html).toContain("确认无误，开始做原型");
+    expect(html).not.toContain("未就绪");
+  });
+
+  it("门未就绪（ready === false）：流底不挂门卡，访谈期只剩消息流", () => {
+    const html = render([], undefined, gateDetail(false));
+    expect(html).not.toContain("需要你拍板");
+    expect(html).not.toContain("PRD 已整理好");
+    expect(html).not.toContain("确认无误");
+  });
+
+  it("ready 字段缺失：按未就绪处理，不挂门卡（契约字段可空）", () => {
+    const html = render([], undefined, gateDetail(undefined));
+    expect(html).not.toContain("需要你拍板");
+  });
+
+  it("门名映射缺失（非用户拍板门）：即使就绪也不挂门卡", () => {
+    const html = render(
+      [],
+      undefined,
+      // gateActor 缺 → 旅程步无 gateLabel → userGateCopy 返回 null（开发侧门折叠）
+      { ...gateDetail(true), stages: [{ name: "DEV", label: "开发" }] },
+    );
+    expect(html).not.toContain("需要你拍板");
+  });
+
+  it("深链 gate 聚焦不回归：门就绪才可深链，落地有卡（data-focus-gate）", () => {
+    const html = render([], { kind: "gate" }, gateDetail(true));
+    expect(html).toContain('data-focus-gate="true"');
+    expect(html).toContain("PRD 已整理好，等你确认");
   });
 });

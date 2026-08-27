@@ -28,6 +28,7 @@ import {
 import { useProjectJourney } from "@/hooks/use-project";
 import { useArchiveProject } from "@/hooks/use-projects";
 import { errorText } from "@/lib/api/api-error";
+import { isGateReady } from "@/lib/main-chain/project";
 import type { ProjectListFilterKey, ProjectSummary } from "@/lib/projects/list";
 import { cn } from "@/lib/utils";
 import { formatRelativeTime } from "@/lib/utils/time";
@@ -57,7 +58,7 @@ export function ProjectCard({
   const { data: detail, steps, current } = useProjectJourney(project.id);
   const delivered = current?.terminal === true;
 
-  const needsYou = filter === "pending" || detail?.gate?.ready === true;
+  const needsYou = filter === "pending" || isGateReady(detail?.gate);
   const archived = project.archived;
 
   const onArchive = () => {

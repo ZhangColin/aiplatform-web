@@ -49,3 +49,13 @@ export function normalizeProjectDetail(raw: ProjectDetailResponse): ProjectDetai
     gate: raw.gate ?? null,
   };
 }
+
+/**
+ * 门就绪判定（挂卡收口，issue #58）：`gate` 存在且 `ready` 显式 true 才可拍板；
+ * 契约字段可空，缺失语义 = 未就绪。所有挂卡点（双端对话流底 / 待处理队列 /
+ * 阶段面板）与计数、「等你」徽章统一走本谓词——门卡出现即处于可操作态，
+ * 锁定态整支删除（不再有「挂出但不能拍」的门卡）。
+ */
+export function isGateReady(gate: GateView | null | undefined): gate is GateView {
+  return gate != null && gate.ready === true;
+}

@@ -8,7 +8,8 @@ import { GateCard } from "./gate-card";
 
 // 门卡（共享层资产，issue #19 / #43）：`gate` 非 null 才渲染；通过 / 驳回走
 // useApproveStage/useRejectStage（react-query mutation，故需 QueryClientProvider）。
-// 断言只看外部可见行为：null 不渲染、locked 态解锁条件、heading/actor 文案口径。
+// 断言只看外部可见行为：null 不渲染、出现即可操作（锁定分支已删，挂卡点就绪
+// 才挂——issue #58）、heading/actor 文案口径。
 function render(gate: GateView | null, copy?: Parameters<typeof GateCard>[0]["copy"]) {
   return renderToStaticMarkup(
     <QueryClientProvider client={new QueryClient()}>
@@ -31,10 +32,15 @@ describe("GateCard", () => {
     expect(html).not.toContain("未就绪");
   });
 
-  it("locked（ready === false）：显示解锁条件 + 未就绪徽章", () => {
-    const html = render({ actor: "DEV", ready: false });
-    expect(html).toContain("未就绪");
-    expect(html).toContain("门禁条件未满足，暂不能操作");
+  it("锁定分支已删（#58）：ready false / 缺失均无未就绪态，操作钮可操作", () => {
+    for (const gate of [{ actor: "DEV", ready: false }, { actor: "DEV" }] as const) {
+      const html = render(gate);
+      expect(html).toContain("决策门");
+      expect(html).not.toContain("未就绪");
+      expect(html).not.toContain("门禁条件未满足");
+      // 操作钮可操作 = 无 disabled 属性（类名里的 disabled: 变体不算）
+      expect(html).not.toContain('disabled=""');
+    }
   });
 
   it("copy 覆盖 heading / 动作文案并隐藏 actor（需求端口径）", () => {
