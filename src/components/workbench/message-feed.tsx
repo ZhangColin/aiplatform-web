@@ -20,7 +20,7 @@ import { Spinner } from "@/components/ui/spinner";
 /**
  * 消息流（spec 0001 §4.1，issue #40）：自上而下渲染 streams store 的 run 分段
  * （系统胶囊 / 用户右泡 / agent 段落 / 工具 chip / 思考折叠 / patch 摘要 / 知识
- * 命中卡）。开发平台对话模式与需求端顾问对话共用同一流——差异（下任务 vs 补充
+ * 命中卡 / 运行错误卡）。开发平台对话模式与需求端顾问对话共用同一流——差异（下任务 vs 补充
  * 需求输入、门卡文案、问答卡挂法）由场景层经 `footer` / `empty` / `waitSlot`
  * 插槽注入，本组件只读 store 不写业务文案。
  */
@@ -126,11 +126,7 @@ function SegmentView({
     case "wait-settled":
       return <SystemCapsule>等待点已处理 · {segment.outcome}</SystemCapsule>;
     case "error":
-      return (
-        <SystemCapsule className="border-destructive/40 bg-destructive/10 text-destructive">
-          <CircleAlert className="size-3" /> {segment.message}
-        </SystemCapsule>
-      );
+      return <RunErrorCard message={segment.message} />;
     case "finish":
       return <SystemCapsule>任务完成 · {segment.finish}</SystemCapsule>;
     case "step":
@@ -162,6 +158,33 @@ function AgentParagraph({ text }: { text: string }) {
   return (
     <div className="max-w-[92%] whitespace-pre-wrap rounded-xl bg-muted px-3 py-2 text-sm leading-relaxed">
       {text}
+    </div>
+  );
+}
+
+/**
+ * 运行错误卡（issue #61）：error 帧的用户可见呈现——起跑即死也补建了 stub run，
+ * 这里是用户唯一的失败信号。主文案说人话（后端原文常是英文技术细节），原文以
+ * 等宽小字保留供反馈截图；引导语指向「再发一次即重试」（补充需求输入会续跑）。
+ */
+function RunErrorCard({ message }: { message: string }) {
+  return (
+    <div
+      role="alert"
+      className="max-w-[92%] rounded-xl border border-destructive/40 bg-destructive/5 px-3 py-2.5 text-sm"
+    >
+      <p className="flex items-center gap-1.5 font-medium text-destructive">
+        <CircleAlert className="size-4 shrink-0" />
+        运行遇到问题，暂时没能继续
+      </p>
+      {message ? (
+        <p className="mt-1.5 break-all font-mono text-xs leading-relaxed text-muted-foreground">
+          {message}
+        </p>
+      ) : null}
+      <p className="mt-1.5 text-xs text-muted-foreground">
+        稍后把内容再发一次即可重试；反复出现请连同上方报错原文反馈给我们
+      </p>
     </div>
   );
 }

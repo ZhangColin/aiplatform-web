@@ -275,6 +275,33 @@ describe("bridge · agent 流 → streams store", () => {
     expect(run.segments).toEqual([{ kind: "text", id: "run1:2", data: { text: "最终文本" } }]);
   });
 
+  it("error 帧无 task-start 前置 → 补建 stub run + error 段（起跑即死也可见，#61）", () => {
+    // 真机事故口径：BA 起跑即死只发一帧 error（用户可能连上后才到）——run 必须被
+    // 补建，错误才不是死寂。message 原样入段，由消费端（错误卡）负责用户口径。
+    dispatchAgentEvent(
+      queryClient,
+      agentEvent(
+        "error",
+        {
+          projectId: "p1",
+          runId: "run1",
+          message: "Failed to create model: Environment variable DEEPSEEK_API_KEY is required",
+        },
+        "run1:1",
+      ),
+    );
+
+    const run = useAgentStreamsStore.getState().runs["run1"];
+    expect(run).toMatchObject({ projectId: "p1", status: "error" });
+    expect(run.segments).toEqual([
+      {
+        kind: "error",
+        id: "run1:1",
+        message: "Failed to create model: Environment variable DEEPSEEK_API_KEY is required",
+      },
+    ]);
+  });
+
   it("wait-raised → waiting + wait 段；task-finish → finished + 终态段", () => {
     dispatchAgentEvent(
       queryClient,
