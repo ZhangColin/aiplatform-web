@@ -31,8 +31,8 @@ export function UserMenu() {
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         <form action="/auth/logout" method="post">
-          {/* render 原生 submit button：Item 不吞默认行为，菜单关闭后原生 form POST 照常走 */}
-          <DropdownMenuItem render={<button type="submit" />}>
+          {/* render 原生 submit button + nativeButton：菜单关闭后原生 form POST 照常走（缺 nativeButton 会触发 Base UI 告警） */}
+          <DropdownMenuItem render={<button type="submit" />} nativeButton>
             <LogOutIcon />
             退出登录
           </DropdownMenuItem>
