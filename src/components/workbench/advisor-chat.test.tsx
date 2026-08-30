@@ -10,10 +10,10 @@ import type { AgentRun, AgentStreamsState } from "@/lib/store/agent-streams";
 import type { ChatFocus } from "./chat-mode";
 import { AdvisorChat } from "./advisor-chat";
 
-// 顾问对话问答卡（issue #52，spec 0002 §4 访谈循环）：PENDING 问答等待点在流内
-// wait 分段处挂需求端变体卡（问答体可作答、审批体/转任务裁掉）；作答成功 →
-// waits 失效重查、卡随 PENDING 消失（交互态 SSR 不覆盖，以「无 PENDING → 只剩
-// 胶囊」锁消解口径）。
+// 顾问对话问答（issue #52，spec 0002 §4 访谈循环）：PENDING 问答等待点在流内
+// wait 分段处渲染成顾问消息 + 选项 chip（optionOnly，题干走分段、审批体/转任务
+// 裁掉）；作答成功 → waits 失效重查、chip 随 PENDING 消失、问题消息留存（交互态
+// SSR 不覆盖，以「无 PENDING → 问题消息在、chip 不在」锁消解口径）。
 //
 // 播种：waits 走 query cache（react-query SSR 可读）；run 走 mock——zustand v5
 // 在 react-dom/server 下 server snapshot 读 `getInitialState()`（create 时快照，
@@ -105,20 +105,20 @@ describe("AdvisorChat · 问答卡挂载（issue #52）", () => {
     noticesSeed.state = { notices: {}, ackDocumentUpdate: () => {} };
   });
 
-  it("wait 分段处挂可交互问答卡：胶囊在、卡体紧随其后（分段位非流底）", () => {
+  it("wait 分段处内联问答：问题渲染成顾问消息、选项 chip 紧随其后（分段位非流底）", () => {
     const html = render([questionWait]);
-    // 琥珀胶囊保留为流内提示（票面要求），卡是可作答体（题干/选项/必答提示）
-    expect(html).toContain("等待你的处理 · 确认两件事");
-    expect(html).toContain("验证码渠道");
+    // 题干从流的 wait 分段渲染成顾问消息（去 dev 胶囊），选项 chip 可点、必答提示在
+    expect(html).toContain("确认两件事");
     expect(html).toContain("短信验证码");
     expect(html).toContain("每题选一个");
-    // 分段位：胶囊 → 卡 → wait 分段之后的独立段落（若挂流底则卡会在其后）
-    const capsuleIdx = html.indexOf("等待你的处理");
-    const cardIdx = html.indexOf("验证码渠道");
+    expect(html).not.toContain("等待你的处理");
+    // 分段位：问题消息 → chip → wait 分段之后的独立段落（若挂流底则 chip 会在其后）
+    const questionIdx = html.indexOf("确认两件事");
+    const chipIdx = html.indexOf("短信验证码");
     const afterIdx = html.indexOf("后续独立段落");
-    expect(capsuleIdx).toBeGreaterThan(-1);
-    expect(cardIdx).toBeGreaterThan(capsuleIdx);
-    expect(cardIdx).toBeLessThan(afterIdx);
+    expect(questionIdx).toBeGreaterThan(-1);
+    expect(chipIdx).toBeGreaterThan(questionIdx);
+    expect(chipIdx).toBeLessThan(afterIdx);
   });
 
   it("需求端变体裁剪：转任务 / 审批动作不出现", () => {
@@ -129,10 +129,10 @@ describe("AdvisorChat · 问答卡挂载（issue #52）", () => {
     expect(html).not.toContain("终止任务");
   });
 
-  it("作答后消解口径：无 PENDING 问答 → 只剩胶囊、卡不在", () => {
+  it("作答后消解口径：无 PENDING 问答 → 问题消息留存、选项 chip 消失", () => {
     const html = render([]);
-    expect(html).toContain("等待你的处理");
-    expect(html).not.toContain("验证码渠道");
+    expect(html).toContain("确认两件事");
+    expect(html).not.toContain("短信验证码");
     expect(html).not.toContain("提交回答");
   });
 

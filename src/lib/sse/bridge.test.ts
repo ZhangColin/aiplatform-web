@@ -275,6 +275,29 @@ describe("bridge · agent 流 → streams store", () => {
     expect(run.segments).toEqual([{ kind: "text", id: "run1:2", data: { text: "最终文本" } }]);
   });
 
+  it("role-assigned 先于 task-start（正本帧序）→ task-start 补 prompt 不丢 role 段", () => {
+    // 创建即开场（#40）正本帧序 role-assigned → task-start：首帧补建 stub 后
+    // task-start 必须把 prompt 补进去——否则用户的一句话描述（右泡）永不出现。
+    dispatchAgentEvent(
+      queryClient,
+      agentEvent(
+        "role-assigned",
+        { projectId: "p1", runId: "run1", role: "BA", roleLabel: "顾问", stage: "PRD", engine: "agentscope" },
+        "run1:1",
+      ),
+    );
+    dispatchAgentEvent(
+      queryClient,
+      agentEvent("task-start", { projectId: "p1", runId: "run1", prompt: "做个官网", model: "m1" }, "run1:2"),
+    );
+
+    const run = useAgentStreamsStore.getState().runs["run1"];
+    expect(run).toMatchObject({ prompt: "做个官网", model: "m1" });
+    expect(run.segments).toEqual([
+      { kind: "role", id: "run1:1", role: "BA", roleLabel: "顾问", stage: "PRD", engine: "agentscope" },
+    ]);
+  });
+
   it("error 帧无 task-start 前置 → 补建 stub run + error 段（起跑即死也可见，#61）", () => {
     // 真机事故口径：BA 起跑即死只发一帧 error（用户可能连上后才到）——run 必须被
     // 补建，错误才不是死寂。message 原样入段，由消费端（错误卡）负责用户口径。

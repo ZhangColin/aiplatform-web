@@ -4,6 +4,7 @@ import { CircleStop, Check, Send, ShieldCheck, Undo2, UserPlus } from "lucide-re
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { AgentAvatar } from "@/components/agent/agent-avatar";
 import { badgeToneClass } from "@/components/badges";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -34,8 +35,10 @@ import {
   narrowQuestionBody,
   waitKindLabel,
   type Wait,
+  type WaitQuestion,
 } from "@/lib/agent/wait";
 import { errorText } from "@/lib/api/api-error";
+import { useAgentStreamsStore } from "@/lib/store/agent-streams";
 import { formatRelativeTime } from "@/lib/utils/time";
 import { cn } from "@/lib/utils";
 
@@ -56,18 +59,32 @@ export function WaitCard({
   onSettled,
   highlight,
   variant = "dev",
+  optionsOnly = false,
 }: {
   projectId: string;
   wait: Wait;
   onSettled?: (waitId: string) => void;
   /** 深链定位：命中 waitId 时加 ring 高亮（父层滚动到此卡）。 */
   highlight?: boolean;
-  /** 场景变体：dev = 全量（问答/审批分派 + 转任务）；advisor = 需求端问答体（裁审批体与转任务）。 */
+  /** 场景变体：dev = 全量卡片（问答/审批分派 + 转任务）；advisor = 需求端内联问答（Replit 式，去卡壳）。 */
   variant?: "dev" | "advisor";
+  /** advisor 变体：只渲染选项 chip——题干已由流的 wait 分段渲染成顾问消息，这里只补可点选项。 */
+  optionsOnly?: boolean;
 }) {
+  if (variant === "advisor") {
+    return (
+      <AdvisorQuestion
+        projectId={projectId}
+        wait={wait}
+        onSettled={onSettled}
+        highlight={highlight}
+        optionsOnly={optionsOnly}
+      />
+    );
+  }
+
   const kindLabel = waitKindLabel(wait.kind);
   const time = formatRelativeTime(wait.raisedAt);
-  const questionOnly = variant === "advisor";
 
   return (
     <Card
@@ -79,31 +96,198 @@ export function WaitCard({
           <Badge variant="secondary" className={cn("h-5", badgeToneClass("amber"))}>
             {kindLabel}
           </Badge>
-          {/* runId 是开发平台口径的技术标识，需求端用户不见（spec 0002 §5）。 */}
-          {!questionOnly && wait.runId && <span className="font-mono">{wait.runId}</span>}
+          {wait.runId && <span className="font-mono">{wait.runId}</span>}
           {time && <span className="ml-auto shrink-0">{time}</span>}
         </div>
         {wait.summary && <CardTitle className="text-sm font-medium">{wait.summary}</CardTitle>}
       </CardHeader>
       <CardContent className="space-y-3">
-        {questionOnly || isQuestionWait(wait) ? (
+        {isQuestionWait(wait) ? (
           <QuestionCardBody
             projectId={projectId}
             wait={wait}
             onSettled={onSettled}
-            questionOnly={questionOnly}
+            questionOnly={false}
           />
         ) : (
           <PermissionCardBody projectId={projectId} wait={wait} onSettled={onSettled} />
         )}
-        {!questionOnly && (
-          <>
-            <Separator />
-            <DeferredAction projectId={projectId} wait={wait} onSettled={onSettled} />
-          </>
-        )}
+        <Separator />
+        <DeferredAction projectId={projectId} wait={wait} onSettled={onSettled} />
       </CardContent>
     </Card>
+  );
+}
+
+// ── 需求端内联问答（advisor，Replit 式呈现）────────────────────────────────
+
+/**
+ * 顾问对话的问答呈现（variant="advisor"，issue #52 呈现修订）：不做 Card 外壳、
+ * 无琥珀描边 / 顶部 badge / 标题——「问题 + 选项」作为顾问的一条消息内联进流
+ * （spec 0002 §4 访谈循环，对齐 Replit 的提问方式）。选项为圆角按钮 chip；仅一题
+ * 且单选无自定义时点选即答（少一步提交），多选 / 自定义保留「提交回答」确认钮。
+ * settle 载荷不变（buildAnswerCommand 同一 answers 二维），只改呈现与触发时机。
+ */
+function AdvisorQuestion({
+  projectId,
+  wait,
+  onSettled,
+  highlight,
+  optionsOnly = false,
+}: {
+  projectId: string;
+  wait: Wait;
+  onSettled?: (waitId: string) => void;
+  highlight?: boolean;
+  /** 只渲染选项 chip（题干已由流的 wait 分段渲染成顾问消息）。 */
+  optionsOnly?: boolean;
+}) {
+  const settle = useSettleWait(projectId);
+  const appendUserSegment = useAgentStreamsStore((s) => s.appendUserSegment);
+  const { questions } = narrowQuestionBody(wait.body);
+  const [picked, setPicked] = useState<Record<number, string[]>>({});
+  const [customs, setCustoms] = useState<Record<number, string>>({});
+
+  const buildAnswers = () =>
+    questions.map((_, qi) => {
+      const labels = [...(picked[qi] ?? [])];
+      const custom = (customs[qi] ?? "").trim();
+      if (custom) labels.push(custom);
+      return labels;
+    });
+
+  const submit = (answers: string[][]) => {
+    const answerText = answers.flat().filter(Boolean).join("、");
+    settle.mutate(
+      { waitId: wait.waitId, command: buildAnswerCommand(answers) },
+      {
+        onSuccess: () => {
+          // 问答即对话：把用户选的选项作为「你」的右泡写进流（选项只是少打字）
+          if (answerText && wait.runId) {
+            appendUserSegment({ runId: wait.runId, projectId }, answerText);
+          }
+          toast.success("已提交回答");
+          onSettled?.(wait.waitId);
+        },
+        onError: (error) => toast.error(errorText(error, "提交回答失败")),
+      },
+    );
+  };
+
+  if (questions.length === 0) {
+    return (
+      <p data-wait-id={wait.waitId} className="text-xs text-muted-foreground">
+        这条提问的内容没能加载出来，请联系顾问
+      </p>
+    );
+  }
+
+  const toggle = (qi: number, label: string, multiple: boolean) =>
+    setPicked((prev) => {
+      const arr = prev[qi] ?? [];
+      return {
+        ...prev,
+        [qi]: multiple
+          ? arr.includes(label)
+            ? arr.filter((x) => x !== label)
+            : [...arr, label]
+          : [label],
+      };
+    });
+
+  // 快速作答：仅一题、单选、无自定义 → 点选即答（Replit 式单问快答）
+  const quick = questions.length === 1 && !questions[0].multiple && !questions[0].custom;
+
+  const allAnswered = questions.every(
+    (q, qi) =>
+      (picked[qi]?.length ?? 0) > 0 || (q.custom && (customs[qi] ?? "").trim() !== ""),
+  );
+
+  const select = (q: WaitQuestion, qi: number, label: string) => {
+    if (q.multiple) {
+      toggle(qi, label, true);
+      return;
+    }
+    if (quick) {
+      submit([[label]]);
+      return;
+    }
+    toggle(qi, label, false);
+  };
+
+  return (
+    <div
+      data-wait-id={wait.waitId}
+      className={cn(
+        "flex max-w-[92%] flex-col gap-4",
+        highlight && "rounded-xl p-2 ring-2 ring-primary/60",
+      )}
+    >
+      {questions.map((q, qi) => (
+        <div key={qi} className="space-y-2">
+          {!optionsOnly && (
+            <div className="flex items-start gap-2.5">
+              <AgentAvatar className="mt-0.5" />
+              <p className="min-w-0 text-sm leading-relaxed">
+                <span className="font-medium">{q.header}</span>
+                {q.question && <span className="text-muted-foreground">　{q.question}</span>}
+              </p>
+            </div>
+          )}
+          <div className="flex flex-wrap gap-2">
+            {q.options.map((opt) => {
+              const checked = (picked[qi] ?? []).includes(opt.label);
+              return (
+                <button
+                  key={opt.label}
+                  type="button"
+                  aria-pressed={checked}
+                  onClick={() => select(q, qi, opt.label)}
+                  className={cn(
+                    "flex flex-col items-start gap-0.5 rounded-xl border px-3 py-2 text-left text-sm transition-colors",
+                    checked
+                      ? "border-primary bg-primary text-primary-foreground"
+                      : "border-border hover:bg-muted",
+                  )}
+                >
+                  <span>{opt.label}</span>
+                  {opt.description ? (
+                    <span
+                      className={cn(
+                        "text-xs",
+                        checked ? "text-primary-foreground/75" : "text-muted-foreground",
+                      )}
+                    >
+                      {opt.description}
+                    </span>
+                  ) : null}
+                </button>
+              );
+            })}
+          </div>
+          {q.custom && (
+            <Input
+              value={customs[qi] ?? ""}
+              onChange={(e) => setCustoms((prev) => ({ ...prev, [qi]: e.target.value }))}
+              placeholder="也可以直接输入你自己的答案…"
+              className="h-9"
+            />
+          )}
+        </div>
+      ))}
+      {!quick && (
+        <div className="flex justify-end">
+          <Button
+            size="sm"
+            onClick={() => submit(buildAnswers())}
+            disabled={!allAnswered || settle.isPending}
+          >
+            <Send className="size-4" />
+            {allAnswered ? "提交回答" : "每题选一个（或填写）后可提交"}
+          </Button>
+        </div>
+      )}
+    </div>
   );
 }
 

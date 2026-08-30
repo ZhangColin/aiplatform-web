@@ -28,9 +28,10 @@ import { useScrollFocusOnce } from "./scroll-focus";
  * 顾问对话（spec 0002 §4，issue #43）：需求端单模式 Agent 区——顾问消息流 + 门卡
  * 嵌流底（三扇门禁词口径，验收门走专门验收动作）+ 底部补充需求输入。消息流复用
  * 开发平台同一读口（streams store），差异只在下任务 vs 补充需求输入、门卡文案。
- * 问答卡（issue #52 访谈循环）：PENDING 问答等待点在流内 wait 分段处挂需求端
- * 变体卡（问答体可作答，裁审批体与转任务）；无对应分段的跨会话遗留（刷新后流
- * 不在）流底兜底挂卡，作答后卡随 waits 重查消解、SSE wait-settled 链路不动。
+ * 问答（issue #52 访谈循环，Replit 式内联）：问题从流的 wait 分段渲染成顾问消息、
+ * 选项以 chip 内联（waitSlot 只补可点选项，题干走分段，variant=advisor 去 dev 胶囊）；
+ * 作答成功 → 答案作为「你」的右泡写进流（appendUserSegment），chip 随 waits 重查
+ * 消解、SSE wait-settled 链路不动；无对应分段的跨会话遗留流底兜底挂整卡（题干+选项）。
  * 深链聚焦（issue #49，同 ChatMode「只滚一次」语义）：wait → 问答卡 / 等待胶囊
  * （`data-wait-id`）、gate → 流底门卡（`data-focus-gate`）。
  * PRD 更新提示胶囊（issue #54）：`document-updated` SSE 置位（桥写入
@@ -87,11 +88,8 @@ export function AdvisorChat({
   const waitSlot = (waitId: string) => {
     const wait = questionWaits.find((w) => w.waitId === waitId);
     if (!wait) return null;
-    return (
-      <div className="mt-3">
-        <AdvisorWaitCard projectId={projectId} wait={wait} focus={focus} />
-      </div>
-    );
+    // 题干由流的 wait 分段渲染成顾问消息，这里只补可点选项（optionsOnly）
+    return <AdvisorWaitCard projectId={projectId} wait={wait} focus={focus} optionsOnly />;
   };
 
   // 流底兜底：PENDING 问答在当前流内无对应分段（跨会话遗留 / 刷新后流不在）→
@@ -112,6 +110,7 @@ export function AdvisorChat({
         <ScrollArea className="min-h-0 flex-1">
           <MessageFeed
             run={run}
+            variant="advisor"
             empty={
               <>
                 <p>把想做的事告诉顾问，顾问会陪你把需求聊清楚</p>
@@ -182,16 +181,20 @@ function AdvisorWaitCard({
   projectId,
   wait,
   focus,
+  optionsOnly,
 }: {
   projectId: string;
   wait: Wait;
   focus?: ChatFocus;
+  /** 只渲染选项 chip（题干由流的 wait 分段渲染成顾问消息）。 */
+  optionsOnly?: boolean;
 }) {
   return (
     <WaitCard
       projectId={projectId}
       wait={wait}
       variant="advisor"
+      optionsOnly={optionsOnly}
       highlight={focus?.kind === "wait" && focus.waitId === wait.waitId}
     />
   );

@@ -27,6 +27,8 @@ export type AgentStreamSegment =
     }
   | { kind: "wait"; id: string; waitId: string; waitKind: string; summary: string }
   | { kind: "wait-settled"; id: string; waitId: string; outcome: string }
+  /** 用户侧 HITL 答复（右泡）：本地用户输入写入，非 SSE 事件——答案即用户的一句话选择。 */
+  | { kind: "user"; id: string; text: string }
   | { kind: "text"; id: string; data: unknown }
   | { kind: "reasoning"; id: string; data: unknown }
   | { kind: "patch"; id: string; data: unknown }
@@ -68,6 +70,9 @@ export type AgentStreamsState = {
   startRun: (input: StartRunInput) => void;
   /** run 不存在时按事件携带的 projectId 补建 stub（断线缺口修复），不触发驱逐。 */
   appendSegment: (target: RunTarget, segment: AgentStreamSegment) => void;
+  /** 追加一条用户答复（右泡）：HITL 答复的本地写入（非 SSE 事件，桥不写）——
+   *  问答即对话，选项只是少打字，答案应作为用户消息留在流里。 */
+  appendUserSegment: (target: RunTarget, text: string) => void;
   markSession: (target: RunTarget, sessionId: string) => void;
 };
 
@@ -76,18 +81,42 @@ const MAX_RUNS = 10;
 
 type SetFn = (partial: Partial<AgentStreamsState>) => void;
 
+/** 用户答复段 id 生成（进程内递增，会话内存态下唯一即够；SSE 段 id 走事件 id）。 */
+let userSegmentSeq = 0;
+function userSegmentId(): string {
+  userSegmentSeq += 1;
+  return `user-${userSegmentSeq}`;
+}
+
 /** 建新 run。evict = true（仅 startRun）时先清同项目旧 run，再压总量软上限。 */
 function ensureRun(set: SetFn, input: StartRunInput, evict: boolean): void {
   const state = useAgentStreamsStore.getState();
-  if (state.runs[input.runId]) return;
   const runs: Record<string, AgentRun> = { ...state.runs };
   let order = state.order;
   if (evict) {
+    // 驱逐同项目旧 run；自身已存在（role-assigned 等首帧先到补建的 stub）时保留不误删
     order = order.filter((runId) => {
+      if (runId === input.runId) return true;
       const sameProject = runs[runId].projectId === input.projectId;
       if (sameProject) delete runs[runId];
       return !sameProject;
     });
+  }
+  const existing = runs[input.runId];
+  if (existing) {
+    if (!evict) return;
+    // task-start 晚于 role-assigned（帧序 role-assigned → task-start，正本）：run 已由
+    // 首帧补建 stub，这里补 task-start 元数据（prompt/model/engine）而不清已收分段
+    //（stub 的 startedAt 保留——运行锚更早更准）。此前 early-return 会把 prompt 丢掉，
+    // 用户右泡（task-start 的 prompt）永远不出现。
+    runs[input.runId] = {
+      ...existing,
+      prompt: input.prompt,
+      model: input.model,
+      engine: input.engine,
+    };
+    set({ runs, order });
+    return;
   }
   runs[input.runId] = {
     runId: input.runId,
@@ -130,6 +159,11 @@ export const useAgentStreamsStore = create<AgentStreamsState>((set) => ({
       ...run,
       status: nextRunStatus(run.status, segment),
       segments: [...run.segments, segment],
+    })),
+  appendUserSegment: (target, text) =>
+    withRun(set, target, (run) => ({
+      ...run,
+      segments: [...run.segments, { kind: "user", id: userSegmentId(), text }],
     })),
   markSession: (target, sessionId) =>
     withRun(set, target, (run) =>

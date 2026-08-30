@@ -3,6 +3,7 @@
 import { BookMarked, Brain, Check, ChevronRight, CircleAlert, FilePen, FileSearch, Terminal } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
+import { AgentAvatar } from "@/components/agent/agent-avatar";
 import { KnowledgeHitCard, type KnowledgeItem } from "@/components/agent/knowledge-hit";
 import { segmentPatch, segmentText, segmentTool } from "@/lib/agent/segments";
 import type { AgentRun, AgentStreamSegment } from "@/lib/store/agent-streams";
@@ -22,13 +23,15 @@ import { Spinner } from "@/components/ui/spinner";
  * （系统胶囊 / 用户右泡 / agent 段落 / 工具 chip / 思考折叠 / patch 摘要 / 知识
  * 命中卡 / 运行错误卡）。开发平台对话模式与需求端顾问对话共用同一流——差异（下任务 vs 补充
  * 需求输入、门卡文案、问答卡挂法）由场景层经 `footer` / `empty` / `waitSlot`
- * 插槽注入，本组件只读 store 不写业务文案。
+ * 插槽注入，`variant` 控制平台口径胶囊（dev）还是顾问消息（advisor，去胶囊）；
+ * 本组件只读 store 不写业务文案。
  */
 export function MessageFeed({
   run,
   footer,
   empty,
   waitSlot,
+  variant = "dev",
 }: {
   run: AgentRun | undefined;
   /** 嵌流底容器位（HITL 卡 / 门卡并列，spec 0001 §4.1），由场景层注入。 */
@@ -37,6 +40,9 @@ export function MessageFeed({
   empty?: ReactNode;
   /** wait 分段插槽（issue #52）：琥珀胶囊下注入场景内容（需求端挂问答卡变体）；间距由插槽内容自理。 */
   waitSlot?: (waitId: string) => ReactNode;
+  /** 场景变体：dev = 平台口径胶囊（等待你的处理 / 已分配角色 / 等待点已处理）；
+   *  advisor = 需求端顾问对话——去这些 dev 胶囊，问题渲染成顾问消息 + 选项 chip。 */
+  variant?: "dev" | "advisor";
 }) {
   const bottomRef = useRef<HTMLDivElement>(null);
   const segmentCount = run?.segments.length ?? 0;
@@ -74,7 +80,7 @@ export function MessageFeed({
       ) : null}
 
       {run.segments.map((segment) => (
-        <SegmentView key={segment.id} segment={segment} waitSlot={waitSlot} />
+        <SegmentView key={segment.id} segment={segment} waitSlot={waitSlot} variant={variant} />
       ))}
 
       {footer}
@@ -87,13 +93,16 @@ export function MessageFeed({
 function SegmentView({
   segment,
   waitSlot,
+  variant,
 }: {
   segment: AgentStreamSegment;
   waitSlot?: (waitId: string) => ReactNode;
+  variant: "dev" | "advisor";
 }) {
   switch (segment.kind) {
     case "role":
-      return (
+      // 顾问对话去 dev 口径胶囊（「已分配角色」对用户无意义，顾问头像已表明说话方）
+      return variant === "advisor" ? null : (
         <SystemCapsule>
           已分配角色 · <span className="font-medium">{segment.roleLabel}</span>
           <span className="opacity-70">（{segment.stage}）</span>
@@ -114,6 +123,16 @@ function SegmentView({
     case "patch":
       return <PatchSummary {...segmentPatch(segment.data)} />;
     case "wait":
+      // 顾问对话：问题 = 顾问消息（摘要即问题文本）+ 选项 chip（waitSlot 注入）；答后
+      // 消息留存、chip 随 PENDING 消失。dev 保留琥珀胶囊 + 卡。
+      if (variant === "advisor") {
+        return (
+          <div data-wait-id={segment.waitId} className="space-y-2">
+            {segment.summary ? <AgentParagraph text={segment.summary} /> : null}
+            {waitSlot ? <div className="pl-[2.125rem]">{waitSlot(segment.waitId)}</div> : null}
+          </div>
+        );
+      }
       return (
         // data-wait-id：需求端顾问对话深链定位锚（issue #49）
         <div data-wait-id={segment.waitId}>
@@ -124,7 +143,12 @@ function SegmentView({
         </div>
       );
     case "wait-settled":
-      return <SystemCapsule>等待点已处理 · {segment.outcome}</SystemCapsule>;
+      // 顾问对话：答复已作为用户右泡写进流，这个 dev 胶囊冗余，去掉
+      return variant === "advisor" ? null : (
+        <SystemCapsule>等待点已处理 · {segment.outcome}</SystemCapsule>
+      );
+    case "user":
+      return <UserBubble text={segment.text} />;
     case "error":
       return <RunErrorCard message={segment.message} />;
     case "finish":
@@ -154,10 +178,24 @@ function SystemCapsule({ children, className }: { children: React.ReactNode; cla
   );
 }
 
-function AgentParagraph({ text }: { text: string }) {
+/** 用户右泡（HITL 答复 / 与 run.prompt 同款）。 */
+function UserBubble({ text }: { text: string }) {
   return (
-    <div className="max-w-[92%] whitespace-pre-wrap rounded-xl bg-muted px-3 py-2 text-sm leading-relaxed">
-      {text}
+    <div className="flex justify-end">
+      <div className="max-w-[85%] whitespace-pre-wrap rounded-xl bg-primary px-3 py-2 text-sm text-primary-foreground">
+        {text}
+      </div>
+    </div>
+  );
+}
+
+function AgentParagraph({ text }: { text: string }) {
+  // 顾问消息去灰底，改「头像 + 正文」的文档式左对齐（Replit 式，Q4）——聊天机器人
+  // 的灰泡换成 agent 消息体，读起来更顺。
+  return (
+    <div className="flex max-w-[92%] items-start gap-2.5">
+      <AgentAvatar className="mt-0.5" />
+      <div className="min-w-0 whitespace-pre-wrap text-sm leading-relaxed">{text}</div>
     </div>
   );
 }
